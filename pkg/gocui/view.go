@@ -856,6 +856,14 @@ type lineType struct {
 	// cells.
 	metadata          []string
 	metadataCollected bool
+	cellsShared       bool // CopyContent shares these cells until either view writes to them.
+}
+
+func (l *lineType) detachCells(capacity int) {
+	if l.cellsShared {
+		l.cells = append(make(cells, 0, max(len(l.cells), capacity)), l.cells...)
+		l.cellsShared = false
+	}
 }
 
 // textAsWritten returns the line's text as its writer wrote it, escape sequences
@@ -1282,15 +1290,19 @@ func (b *viewBuffer) makeWriteable(x, y int) {
 	}
 	// cell `x` need not be index-able (that's why `<`)
 	// append should be used by `lines[y]` user if he wants to write beyond `x`
-	for len(b.lines[y].cells) < x {
-		if cap(b.lines[y].cells) > len(b.lines[y].cells) {
-			newLen := cap(b.lines[y].cells)
+	line := &b.lines[y]
+	if len(line.cells) < x {
+		line.detachCells(x)
+	}
+	for len(line.cells) < x {
+		if cap(line.cells) > len(line.cells) {
+			newLen := cap(line.cells)
 			if newLen > x {
 				newLen = x
 			}
-			b.lines[y].cells = b.lines[y].cells[:newLen]
+			line.cells = line.cells[:newLen]
 		} else {
-			b.lines[y].cells = append(b.lines[y].cells, cell{})
+			line.cells = append(line.cells, cell{})
 		}
 	}
 }
@@ -1305,6 +1317,9 @@ func (b *viewBuffer) cellsToWrite(count int) []cell {
 	line := &b.lines[b.wy]
 	start := b.wx
 	end := start + count
+	if count > 0 {
+		line.detachCells(end)
+	}
 	if end > len(line.cells) {
 		line.cells = slices.Grow(line.cells, end-len(line.cells))[:end]
 	}
@@ -1534,13 +1549,15 @@ func (b *viewBuffer) writeASCII(p []byte) int {
 
 	b.noteAsWritten(p[:count])
 	end := b.wx + count
-	if end < 256 && cap(b.lines[b.wy].cells) < end {
+	line := &b.lines[b.wy]
+	if end < 256 && cap(line.cells) < end {
 		// Short runs leave room for the rest of a mixed-text line.
 		capacity := 1
 		for capacity < end {
 			capacity *= 2
 		}
-		b.lines[b.wy].cells = slices.Grow(b.lines[b.wy].cells, capacity-len(b.lines[b.wy].cells))
+		line.cells = slices.Grow(line.cells, capacity-len(line.cells))
+		line.cellsShared = false
 	}
 	c := cell{
 		fgColor:    b.ei.curFgColor,
@@ -1606,7 +1623,8 @@ func (b *viewBuffer) autoRenderHyperlinksInCurrentLine(v *View) {
 		return
 	}
 
-	line := b.lines[b.wy].cells
+	row := &b.lines[b.wy]
+	line := row.cells
 	start := 0
 	for {
 		linkStart := findLinkStart(line[start:])
@@ -1624,6 +1642,8 @@ func (b *viewBuffer) autoRenderHyperlinksInCurrentLine(v *View) {
 		}
 		// Other cells may share the annotations of the link's cells, so give the
 		// link's cells new ones.
+		row.detachCells(len(line))
+		line = row.cells
 		var oldAnnotation, newAnnotation *cellAnnotation
 		for i := linkStart; i < linkEnd; i++ {
 			c := &b.lines[b.wy].cells[i]
@@ -1831,17 +1851,17 @@ func (v *View) CopyContent(from *View) {
 
 	v.clear()
 
-	// Clone the row slices rather than sharing them: the source view stays
-	// live (its streaming task keeps appending rows, and refreshViewLinesIfNeeded
-	// fills each row's wrapping cache in place via &lines[i]), so sharing the
-	// backing arrays would race those writes against this view's own rendering.
-	// Shared per-row cell arrays stay immutable, so this shallow clone costs
-	// proportionally to the number of rows, not their contents.
-	v.buf.lines = slices.Clone(from.buf.lines)
-	v.viewLines = slices.Clone(from.viewLines)
-	if from.renderedTextArea.source != nil {
-		from.renderedTextArea.sharedRows = len(from.buf.lines)
+	// Each view updates its own row descriptors. Cell arrays stay shared until
+	// a view writes to one. Original text is append-only, so clipping forces
+	// either view to allocate its own backing array when it appends to it.
+	v.buf.lines = make([]lineType, len(from.buf.lines))
+	for i := range from.buf.lines {
+		line := &from.buf.lines[i]
+		line.cellsShared = cap(line.cells) > 0
+		line.asWritten = slices.Clip(line.asWritten)
+		v.buf.lines[i] = *line
 	}
+	v.viewLines = slices.Clone(from.viewLines)
 	v.SetOriginX(from.ox)
 	v.SetOriginY(from.oy)
 	v.cx = from.cx
@@ -2834,9 +2854,6 @@ type (
 		editable bool
 		columns  int
 		lines    []textAreaRenderedLine
-		// CopyContent shares the cell arrays of this prefix of rows. An edit
-		// must copy a shared row before writing to its cells.
-		sharedRows int
 	}
 )
 
@@ -2878,7 +2895,7 @@ func (v *View) renderTextAreaCells() bool {
 	if cached.source == v.TextArea && keep < len(lines) {
 		prefix = min(max(unchangedCells-start, 0), len(lines[keep].cells), len(textCells)-start)
 		content = lines[keep].cells[:prefix]
-		if keep < cached.sharedRows {
+		if lines[keep].cellsShared {
 			content = slices.Clone(content)
 		}
 	}
@@ -2921,12 +2938,11 @@ func (v *View) renderTextAreaCells() bool {
 	v.buf.wx = len(v.buf.lines[v.buf.wy].cells)
 	v.buf.pendingNewline = pendingNewline
 	v.renderedTextArea = textAreaRendering{
-		source:     v.TextArea,
-		revision:   v.TextArea.layout.revision,
-		editable:   v.Editable,
-		columns:    v.buf.ei.screenColMax,
-		lines:      cached.lines,
-		sharedRows: min(cached.sharedRows, keep),
+		source:   v.TextArea,
+		revision: v.TextArea.layout.revision,
+		editable: v.Editable,
+		columns:  v.buf.ei.screenColMax,
+		lines:    cached.lines,
 	}
 	return true
 }

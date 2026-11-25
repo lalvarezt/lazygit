@@ -1,0 +1,799 @@
+{
+  "taskStart": "77d210600f348d5423c2ca57eb4264512dfc4a19",
+  "merge": "fcff1acbbd16e369a57fc237507eff7b16b7da21",
+  "regression": "c7fac542c0ec8b313077d816eda0059cc1b9b501",
+  "candidateSource": [
+    "278b81c869e4cd025dbb125b72b5c532277be427",
+    "fd249778106347e4f15ab9611fb9d0d5fab6a5e1"
+  ],
+  "samples": {
+    "settings": {
+      "env": {
+        "GOMAXPROCS": "1",
+        "GOGC": "100",
+        "GOMEMLIMIT": "off",
+        "GOFLAGS": "-mod=vendor",
+        "GOTOOLCHAIN": "local",
+        "TERM": "xterm-256color",
+        "FORCE_COLOR": "1",
+        "CLICOLOR_FORCE": "1"
+      },
+      "cpu": "2",
+      "warmupPair": 0
+    },
+    "layouts": [
+      {
+        "label": "merge",
+        "tree": "<run>/integrated",
+        "binary": "<run>/copy-merge.test",
+        "head": "fcff1acbbd16e369a57fc237507eff7b16b7da21",
+        "source": "79c902ec7db7d696631331c5d1c64532d9f6380673430b4c996e19607c087805",
+        "binaryHash": "6fce0b4d118e9f1206e25eb20c05096ca70fbf25562e0b556a8dd11e57ed935b"
+      },
+      {
+        "label": "fixed",
+        "tree": "<repo>",
+        "binary": "<run>/copy-fixed.test",
+        "head": "c7fac542c0ec8b313077d816eda0059cc1b9b501",
+        "source": "706af12da56297159d7e736250823e937a8125ee24a9bb97c2cd355cebb7115d",
+        "binaryHash": "ac43660adb48192620efe36f0bde21d92aa816b25e18c5f966668ba7b337dc72"
+      }
+    ],
+    "fixture": "package gocui\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc BenchmarkCopyViewContent(b *testing.B) {\n\tconst line = \"The file has enough text to wrap in a narrow viewport.\"\n\tfor _, rows := range []int{1, 1000, 100000} {\n\t\tfor _, overwrite := range []bool{false, true} {\n\t\t\tb.Run(fmt.Sprintf(\"rows=%d/overwrite=%t\", rows, overwrite), func(b *testing.B) {\n\t\t\t\tsource := NewView(\"source\", 0, 0, 40, 20, OutputTrue)\n\t\t\t\tsource.Wrap = true\n\t\t\t\tsource.SetContent(strings.Repeat(line+\"\\n\", rows-1) + line)\n\t\t\t\tsource.ViewLinesHeight()\n\t\t\t\tcopied := NewView(\"copied\", 0, 0, 40, 20, OutputTrue)\n\t\t\t\tcopied.Wrap = true\n\t\t\t\treplacement := []byte(\"\\r\" + strings.ToUpper(line))\n\t\t\t\tb.ReportAllocs()\n\t\t\t\tfor b.Loop() {\n\t\t\t\t\tcopied.CopyContent(source)\n\t\t\t\t\tif overwrite {\n\t\t\t\t\t\tsource.SetWritePos(0, rows-1)\n\t\t\t\t\t\t_, _ = source.Write(replacement)\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t})\n\t\t}\n\t}\n}\n",
+    "fixtureHash": "8f67e43bf6f59fa163062c8682632b62ac14cc0d9dc593b8febfab5529835d9f",
+    "records": [
+      {
+        "label": "merge-build",
+        "cwd": "integrated",
+        "cmd": "go",
+        "args": [
+          "test",
+          "-overlay=<run>/copy-benchmark-merge.json",
+          "-c",
+          "-o",
+          "<run>/copy-merge.test",
+          "./pkg/gocui"
+        ],
+        "status": 0,
+        "output": ""
+      },
+      {
+        "label": "merge-head",
+        "cwd": "integrated",
+        "cmd": "git",
+        "args": [
+          "rev-parse",
+          "HEAD"
+        ],
+        "status": 0,
+        "output": "fcff1acbbd16e369a57fc237507eff7b16b7da21\n"
+      },
+      {
+        "label": "fixed-build",
+        "cwd": "../..",
+        "cmd": "go",
+        "args": [
+          "test",
+          "-overlay=<run>/copy-benchmark-fixed.json",
+          "-c",
+          "-o",
+          "<run>/copy-fixed.test",
+          "./pkg/gocui"
+        ],
+        "status": 0,
+        "output": ""
+      },
+      {
+        "label": "fixed-head",
+        "cwd": "../..",
+        "cmd": "git",
+        "args": [
+          "rev-parse",
+          "HEAD"
+        ],
+        "status": 0,
+        "output": "c7fac542c0ec8b313077d816eda0059cc1b9b501\n"
+      },
+      {
+        "label": "merge-0",
+        "cwd": "integrated/pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1799956\t        99.98 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  209775\t       922.4 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3663\t     46542 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3680\t     47541 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      20\t   8832464 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      58\t   6761735 ns/op\t21602616 B/op\t       8 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6156\t     30215 ns/op\t  32.63 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     592\t    306022 ns/op\t  32.66 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      64\t   2716953 ns/op\t  36.80 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 225534064 ns/op\t522774896 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 285725031 ns/op\t612094704 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     944\t    192227 ns/op\t  67.63 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  89855621 ns/op\t  22.26 MB/s\t179562656 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  66938910 ns/op\t  28.38 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  267378\t       718.5 ns/op\t  44.54 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     225\t    800244 ns/op\t  79.98 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  155460\t      1155 ns/op\t  32.03 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1607042 ns/op\t  46.05 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   69970\t      2587 ns/op\t  12.75 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      42\t   4277588 ns/op\t  15.43 MB/s\t 6801047 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  198763\t       970.1 ns/op\t  30.92 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     139\t   1284016 ns/op\t  49.16 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "fixed-0",
+        "cwd": "../../pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1867962\t        96.22 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  132870\t      1404 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3522\t     49852 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3408\t     49696 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      30\t   9530931 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      57\t   6846579 ns/op\t21605304 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6750\t     30789 ns/op\t  32.02 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     583\t    321183 ns/op\t  31.12 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      63\t   2811197 ns/op\t  35.57 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 243443722 ns/op\t522774896 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 246487003 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     932\t    203718 ns/op\t  63.82 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  94582382 ns/op\t  21.15 MB/s\t179562648 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  72975608 ns/op\t  26.04 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  246270\t       740.7 ns/op\t  43.20 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     214\t    833722 ns/op\t  76.76 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  148734\t      1176 ns/op\t  31.46 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1701735 ns/op\t  43.49 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   67502\t      2644 ns/op\t  12.48 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      40\t   4406669 ns/op\t  14.98 MB/s\t 6801045 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  198488\t       942.7 ns/op\t  31.82 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     140\t   1272647 ns/op\t  49.60 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "fixed-1",
+        "cwd": "../../pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1882408\t        95.94 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  132010\t      1364 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3366\t     50879 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3502\t     51155 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      26\t   9455465 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      24\t   7136633 ns/op\t21605304 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6151\t     31989 ns/op\t  30.82 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     562\t    316075 ns/op\t  31.63 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      61\t   2859783 ns/op\t  34.97 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 247435078 ns/op\t522774912 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 255188388 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     981\t    197360 ns/op\t  65.87 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  92825972 ns/op\t  21.55 MB/s\t179562640 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  72630905 ns/op\t  26.16 MB/s\t82762645 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  260978\t       724.9 ns/op\t  44.14 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     218\t    835478 ns/op\t  76.60 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  157326\t      1168 ns/op\t  31.67 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1645043 ns/op\t  44.98 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   71486\t      2582 ns/op\t  12.78 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      34\t   4626651 ns/op\t  14.27 MB/s\t 6801045 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  195361\t       943.3 ns/op\t  31.80 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     142\t   1305187 ns/op\t  48.36 MB/s\t 1851418 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "merge-1",
+        "cwd": "integrated/pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1791381\t        99.97 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  213400\t       917.3 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3822\t     46514 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3546\t     49049 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      10\t  15128189 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      66\t   8236150 ns/op\t21602616 B/op\t       8 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6742\t     30368 ns/op\t  32.47 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     586\t    309805 ns/op\t  32.27 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      64\t   2704326 ns/op\t  36.98 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 228284180 ns/op\t522774912 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 243036022 ns/op\t612094672 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     950\t    195375 ns/op\t  66.54 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  89482280 ns/op\t  22.35 MB/s\t179562640 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  74685479 ns/op\t  25.44 MB/s\t82762645 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  193906\t       794.6 ns/op\t  40.27 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     222\t    804667 ns/op\t  79.54 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  153658\t      1156 ns/op\t  32.00 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1627190 ns/op\t  45.48 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   69420\t      2591 ns/op\t  12.74 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      33\t   4558199 ns/op\t  14.48 MB/s\t 6801049 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  190370\t       976.2 ns/op\t  30.73 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     136\t   1294746 ns/op\t  48.75 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "merge-2",
+        "cwd": "integrated/pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1712757\t       103.2 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  209894\t       922.5 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3577\t     48718 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3700\t     47748 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      19\t   8527496 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      27\t   6827104 ns/op\t21602616 B/op\t       8 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6160\t     30970 ns/op\t  31.84 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     592\t    309648 ns/op\t  32.28 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      66\t   2700964 ns/op\t  37.02 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 240284845 ns/op\t522774912 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 267546539 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     999\t    194782 ns/op\t  66.75 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  88463871 ns/op\t  22.61 MB/s\t179562648 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  72915105 ns/op\t  26.06 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  258985\t       724.8 ns/op\t  44.15 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     214\t    836425 ns/op\t  76.52 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  155149\t      1188 ns/op\t  31.15 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1654417 ns/op\t  44.73 MB/s\t 1703474 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   68142\t      2620 ns/op\t  12.59 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      40\t   4405836 ns/op\t  14.98 MB/s\t 6801047 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  200704\t       951.0 ns/op\t  31.55 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     140\t   1277006 ns/op\t  49.43 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "fixed-2",
+        "cwd": "../../pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1880773\t        96.27 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  131541\t      1360 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3376\t     51247 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3026\t     49808 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t       9\t  17311268 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      61\t   8740369 ns/op\t21605304 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    5751\t     31920 ns/op\t  30.89 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     591\t    310903 ns/op\t  32.15 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      66\t   2741450 ns/op\t  36.47 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 269971725 ns/op\t522774896 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 282832054 ns/op\t612094672 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     882\t    201595 ns/op\t  64.49 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  86593448 ns/op\t  23.10 MB/s\t179562656 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  70577398 ns/op\t  26.92 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  252739\t       729.1 ns/op\t  43.89 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     222\t    804620 ns/op\t  79.54 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  152984\t      1180 ns/op\t  31.34 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1709120 ns/op\t  43.30 MB/s\t 1703476 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   68869\t      2636 ns/op\t  12.52 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      40\t   4336484 ns/op\t  15.22 MB/s\t 6801046 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  191170\t       950.9 ns/op\t  31.55 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     139\t   1291844 ns/op\t  48.86 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "fixed-3",
+        "cwd": "../../pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1809177\t        97.98 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  128509\t      1383 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    3434\t     50859 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    3405\t     49760 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      24\t   9477407 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      62\t   7333450 ns/op\t21605304 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    6628\t     31066 ns/op\t  31.74 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     561\t    313624 ns/op\t  31.87 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      64\t   2726849 ns/op\t  36.67 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 275749340 ns/op\t522774912 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 278639187 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     908\t    199002 ns/op\t  65.33 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t  84613646 ns/op\t  23.64 MB/s\t179562640 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       3\t  69540652 ns/op\t  27.32 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t  271742\t       714.8 ns/op\t  44.77 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     216\t    822244 ns/op\t  77.84 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t  158474\t      1182 ns/op\t  31.32 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1653233 ns/op\t  44.76 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   68901\t      2589 ns/op\t  12.75 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      33\t   4576141 ns/op\t  14.42 MB/s\t 6801046 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  197809\t       959.6 ns/op\t  31.26 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     100\t   2460367 ns/op\t  25.65 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "merge-3",
+        "cwd": "integrated/pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1000000\t       242.7 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  104190\t      2022 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    1568\t    110452 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    1485\t    120070 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      10\t  16217818 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      26\t  10049730 ns/op\t21602616 B/op\t       8 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    5030\t     36718 ns/op\t  26.85 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     487\t    358358 ns/op\t  27.89 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      54\t   3197160 ns/op\t  31.28 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 302197299 ns/op\t522774912 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 301865054 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     837\t    222503 ns/op\t  58.43 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       2\t 138742366 ns/op\t  14.42 MB/s\t179562656 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       1\t 194834613 ns/op\t   9.75 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t   84159\t      1987 ns/op\t  16.10 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     100\t   1535306 ns/op\t  41.69 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t   95400\t      1660 ns/op\t  22.29 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t     100\t   1963748 ns/op\t  37.68 MB/s\t 1703475 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   41566\t      4586 ns/op\t   7.20 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      25\t   6964249 ns/op\t   9.48 MB/s\t 6801047 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t  141772\t      1262 ns/op\t  23.77 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t     100\t   1638036 ns/op\t  38.53 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "merge-4",
+        "cwd": "integrated/pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1440492\t       124.9 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  169766\t      1144 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2899\t     60024 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2727\t     64252 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      25\t  10967950 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      46\t  16000206 ns/op\t21602616 B/op\t       8 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    3190\t     62657 ns/op\t  15.74 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     290\t    601037 ns/op\t  16.63 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      32\t   5356841 ns/op\t  18.67 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 384150482 ns/op\t522774896 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 398526800 ns/op\t612094688 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     475\t    679298 ns/op\t  19.14 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       1\t 285968182 ns/op\t   6.99 MB/s\t179562656 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       1\t 219692867 ns/op\t   8.65 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t   60856\t      3191 ns/op\t  10.03 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t      93\t   3595797 ns/op\t  17.80 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t   35110\t      5077 ns/op\t   7.29 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t      33\t   7245292 ns/op\t  10.21 MB/s\t 1703476 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   17899\t     10394 ns/op\t   3.17 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t       9\t  17772654 ns/op\t   3.71 MB/s\t 6801045 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t   45092\t      4036 ns/op\t   7.43 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t      51\t   4072604 ns/op\t  15.50 MB/s\t 1851413 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "label": "fixed-4",
+        "cwd": "../../pkg/gocui",
+        "cmd": "taskset",
+        "args": [
+          "-c",
+          "2",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=150ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$"
+        ],
+        "status": 0,
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t  939686\t       172.0 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t   73383\t      2489 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    1773\t    101967 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    1412\t    115526 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      19\t  15909605 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      44\t  12302913 ns/op\t21605304 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=1000                           \t    3841\t     54888 ns/op\t  17.96 MB/s\t   60672 B/op\t       9 allocs/op\nBenchmarkPasteText/bytes=10000                          \t     318\t    573251 ns/op\t  17.44 MB/s\t  594048 B/op\t      12 allocs/op\nBenchmarkPasteText/bytes=100000                         \t      32\t   5402718 ns/op\t  18.51 MB/s\t 6883456 B/op\t      19 allocs/op\nBenchmarkSetContentFilesPanel                           \t       1\t 376537251 ns/op\t522774896 B/op\t  900039 allocs/op\nBenchmarkWriteDiffLineByLine                            \t       1\t 512073707 ns/op\t612094704 B/op\t  875036 allocs/op\nBenchmarkViewWriteLongLine                              \t     219\t    832046 ns/op\t  15.63 MB/s\t  632240 B/op\t       7 allocs/op\nBenchmarkViewWriteLargeDiff/colored                     \t       1\t 316899312 ns/op\t   6.31 MB/s\t179562672 B/op\t  450033 allocs/op\nBenchmarkViewWriteLargeDiff/metadata                    \t       1\t 287982932 ns/op\t   6.60 MB/s\t82762640 B/op\t  250032 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-1                     \t   59204\t      2903 ns/op\t  11.02 MB/s\t    2096 B/op\t      12 allocs/op\nBenchmarkViewWriteSGR/ascii/lines-2000                  \t     100\t   3046413 ns/op\t  21.01 MB/s\t 1743472 B/op\t    4023 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-1                   \t   36487\t      4981 ns/op\t   7.43 MB/s\t    2076 B/op\t      22 allocs/op\nBenchmarkViewWriteSGR/unicode/lines-2000                \t      34\t   7254294 ns/op\t  10.20 MB/s\t 1703476 B/op\t   24023 allocs/op\nBenchmarkViewWriteSGR/combining/lines-1                 \t   16077\t     11317 ns/op\t   2.92 MB/s\t    6192 B/op\t      28 allocs/op\nBenchmarkViewWriteSGR/combining/lines-2000              \t      10\t  22515404 ns/op\t   2.93 MB/s\t 6801049 B/op\t   28027 allocs/op\nBenchmarkViewWriteSGR/unique/lines-1                    \t   38010\t      4227 ns/op\t   7.10 MB/s\t    2149 B/op\t      15 allocs/op\nBenchmarkViewWriteSGR/unique/lines-2000                 \t      51\t   5444509 ns/op\t  11.59 MB/s\t 1851414 B/op\t   10023 allocs/op\nPASS\n"
+      }
+    ]
+  },
+  "recheck": {
+    "cpu": "19",
+    "env": {
+      "GOMAXPROCS": "1",
+      "GOGC": "100",
+      "GOMEMLIMIT": "off",
+      "GOFLAGS": "-mod=vendor",
+      "GOTOOLCHAIN": "local",
+      "TERM": "xterm-256color",
+      "FORCE_COLOR": "1",
+      "CLICOLOR_FORCE": "1"
+    },
+    "samples": [
+      {
+        "i": 0,
+        "warmup": true,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1350127\t       159.3 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  176756\t      1358 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2163\t     89049 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2449\t     87221 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      25\t  13198592 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      64\t  13169959 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 0,
+        "warmup": true,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1456275\t       148.6 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  105074\t      2103 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2052\t     90487 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2523\t     90082 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      25\t  14354898 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      60\t  12563842 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 0,
+        "warmup": true,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     122\t   1752961 ns/op\t  36.01 MB/s\t 1851415 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 0,
+        "warmup": true,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     100\t   1801449 ns/op\t  35.04 MB/s\t 1851415 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 1,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1446950\t       150.5 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t   94420\t      2154 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2136\t     89917 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2314\t     92004 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      26\t  12662529 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      56\t  11385287 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 1,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1383844\t       156.9 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  181101\t      1284 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2187\t     82709 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2152\t     88212 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      18\t  13473284 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      54\t  13683784 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 1,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     121\t   1773129 ns/op\t  35.60 MB/s\t 1851417 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 1,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     100\t   1808675 ns/op\t  34.90 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 2,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1375737\t       157.2 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  181262\t      1335 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2191\t     83729 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2440\t     87346 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t       9\t  20339627 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      63\t  13884691 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 2,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1451692\t       149.5 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  105939\t      2117 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2050\t     90376 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2100\t     92985 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      26\t  13111043 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      60\t  12711137 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 2,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     122\t   1751797 ns/op\t  36.03 MB/s\t 1851414 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 2,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     120\t   1798120 ns/op\t  35.10 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 3,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1455117\t       149.1 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  105453\t      2153 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2260\t     87496 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2322\t     91907 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      25\t  14397815 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      51\t  13435945 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 3,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1386386\t       156.0 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  181714\t      1294 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2257\t     85870 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2240\t     86129 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      13\t  16552122 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      19\t  14113825 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 3,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     121\t   1777129 ns/op\t  35.52 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 3,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     122\t   1756146 ns/op\t  35.94 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 4,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1387946\t       156.3 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  181641\t      1302 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2204\t     83406 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2317\t     87298 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      26\t  14364474 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      46\t  12459433 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 4,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1440847\t       150.0 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  104257\t      2120 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2385\t     90271 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2056\t     96059 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      26\t  13618115 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      54\t  13160069 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 4,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     121\t   1773089 ns/op\t  35.60 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 4,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     100\t   1832480 ns/op\t  34.45 MB/s\t 1851416 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 5,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1387209\t       154.5 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  103789\t      2128 ns/op\t    3224 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2104\t     89313 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2217\t     95863 ns/op\t  224184 B/op\t       9 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t       7\t  25749125 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      54\t  13857575 ns/op\t21605304 B/op\t       9 allocs/op\nPASS\n"
+      },
+      {
+        "i": 5,
+        "warmup": false,
+        "pattern": "^BenchmarkCopyViewContent$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkCopyViewContent$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkCopyViewContent/rows=1/overwrite=false         \t 1383366\t       156.4 ns/op\t     224 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1/overwrite=true          \t  179940\t      1298 ns/op\t     536 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=false      \t    2174\t     85289 ns/op\t  221184 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=1000/overwrite=true       \t    2178\t     91346 ns/op\t  221496 B/op\t       8 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=false    \t      12\t  16534577 ns/op\t21602304 B/op\t       2 allocs/op\nBenchmarkCopyViewContent/rows=100000/overwrite=true     \t      63\t  12845454 ns/op\t21602616 B/op\t       8 allocs/op\nPASS\n"
+      },
+      {
+        "i": 5,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "fixed",
+        "cwd": "../../pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-fixed.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     120\t   1785531 ns/op\t  35.35 MB/s\t 1851414 B/op\t   10023 allocs/op\nPASS\n"
+      },
+      {
+        "i": 5,
+        "warmup": false,
+        "pattern": "^BenchmarkViewWriteSGR$/^unique$/^lines-2000$",
+        "label": "merge",
+        "cwd": "integrated/pkg/gocui",
+        "command": "taskset",
+        "args": [
+          "-c",
+          "19",
+          "<run>/copy-merge.test",
+          "-test.run=^$",
+          "-test.benchmem",
+          "-test.benchtime=180ms",
+          "-test.count=1",
+          "-test.cpu=1",
+          "-test.bench=^BenchmarkViewWriteSGR$/^unique$/^lines-2000$"
+        ],
+        "output": "goos: linux\ngoarch: amd64\npkg: github.com/jesseduffield/lazygit/pkg/gocui\ncpu: 13th Gen Intel(R) Core(TM) i7-1370P\nBenchmarkViewWriteSGR/unique/lines-2000         \t     122\t   1762531 ns/op\t  35.81 MB/s\t 1851415 B/op\t   10023 allocs/op\nPASS\n"
+      }
+    ]
+  },
+  "sources": {
+    "compare-copy.cjs": "const fs = require(\"node:fs\");\nconst path = require(\"node:path\");\nconst cp = require(\"node:child_process\");\nconst crypto = require(\"node:crypto\");\n\nconst dir = __dirname;\nconst root = path.resolve(dir, \"../..\");\nconst fixture = path.join(dir, \"copy-benchmark_test.go\");\nconst env = {\n  ...process.env,\n  ...require(\"./controls.json\").env,\n  TMPDIR: fs.readFileSync(path.join(dir, \"validation-temp.txt\"), \"utf8\").trim(),\n};\nenv.GOTMPDIR = env.TMPDIR;\ndelete env.NO_COLOR;\nconst records = [];\nconst cpu = \"2\";\nconst timing = [\"-test.run=^$\", \"-test.benchmem\", \"-test.benchtime=150ms\", \"-test.count=1\", \"-test.cpu=1\"];\nconst command = \"^Benchmark(CopyViewContent|SetContentFilesPanel|WriteDiffLineByLine|ViewWriteLongLine|ViewWriteLargeDiff|ViewWriteSGR|PasteText)$\";\nconst layouts = [\n  { label: \"merge\", tree: path.join(dir, \"integrated\") },\n  { label: \"fixed\", tree: root },\n];\n\nfunction run(label, cwd, cmd, args) {\n  const sub = cp.spawnSync(cmd, args, { cwd, env, encoding: \"utf8\", maxBuffer: 32 << 20 });\n  const output = (sub.stdout ?? \"\") + (sub.stderr ?? \"\");\n  records.push({ label, cwd: path.relative(dir, cwd), cmd, args, status: sub.status, output });\n  if (sub.status !== 0) throw new Error(cmd + \" \" + args.join(\" \") + \"\\n\" + output.slice(-2000));\n  return output.trim();\n}\n\nconst sha = file => crypto.createHash(\"sha256\").update(fs.readFileSync(file)).digest(\"hex\");\ntry {\n  for (const item of layouts) {\n    item.binary = path.join(dir, \"copy-\" + item.label + \".test\");\n    const overlay = path.join(dir, \"copy-benchmark-\" + item.label + \".json\");\n    fs.writeFileSync(overlay, JSON.stringify({ Replace: {\n      [path.join(item.tree, \"pkg/gocui/merge_copy_benchmark_test.go\")]: fixture,\n    } }));\n    run(item.label + \"-build\", item.tree, \"go\",\n      [\"test\", \"-overlay=\" + overlay, \"-c\", \"-o\", item.binary, \"./pkg/gocui\"]);\n    item.head = run(item.label + \"-head\", item.tree, \"git\", [\"rev-parse\", \"HEAD\"]);\n    item.source = sha(path.join(item.tree, \"pkg/gocui/view.go\"));\n    item.binaryHash = sha(item.binary);\n  }\n  for (let i = 0; i < 5; i++) {\n    const order = i % 2 === 0 ? layouts : [...layouts].reverse();\n    for (const item of order) {\n      run(item.label + \"-\" + i, path.join(item.tree, \"pkg/gocui\"), \"taskset\",\n        [\"-c\", cpu, item.binary, ...timing, \"-test.bench=\" + command]);\n    }\n    console.log(\"Completed pair\", i, i === 0 ? \"(warmup)\" : \"\");\n  }\n} catch (error) {\n  console.log(String(error));\n  process.exitCode = 1;\n} finally {\n  fs.writeFileSync(path.join(dir, \"copy-benchmark-samples.json\"), JSON.stringify({\n    settings: { env: require(\"./controls.json\").env, cpu, warmupPair: 0 },\n    layouts,\n    fixture: fs.readFileSync(fixture, \"utf8\"),\n    fixtureHash: sha(fixture),\n    records,\n  }, null, 2) + \"\\n\");\n}\n",
+    "copy-race_test.go": "package gocui\n\nimport (\n\t\"sync\"\n\t\"testing\"\n\n\t\"github.com/stretchr/testify/assert\"\n)\n\nfunc TestCopyContentConcurrentOverwrite(t *testing.T) {\n\tsource := NewView(\"source\", 0, 0, 10, 10, OutputTrue)\n\tsource.SetContent(\"before\")\n\tcopied := NewView(\"copied\", 0, 0, 10, 10, OutputTrue)\n\tcopied.CopyContent(source)\n\n\tstart := make(chan struct{})\n\tvar worker sync.WaitGroup\n\tworker.Go(func() {\n\t\t<-start\n\t\tfor range 100 {\n\t\t\tsource.WriteString(\"\\rafter!\")\n\t\t}\n\t})\n\tclose(start)\n\tvar last []string\n\tfor range 100 {\n\t\tlast = copied.BufferLines()\n\t}\n\tworker.Wait()\n\tassert.Equal(t, []string{\"before\"}, last)\n}\n"
+  },
+  "checks": {
+    "copy-regression-red": "--- FAIL: TestCopyContentKeepsCellsAfterSourceOverwrite (0.00s)\n    view_test.go:1195: \n        \tError Trace:\t<repo>/pkg/gocui/view_test.go:1195\n        \tError:      \tNot equal: \n        \t            \texpected: []string{\"before\"}\n        \t            \tactual  : []string{\"after!\"}\n        \t            \t\n        \t            \tDiff:\n        \t            \t--- Expected\n        \t            \t+++ Actual\n        \t            \t@@ -1,3 +1,3 @@\n        \t            \t ([]string) (len=1) {\n        \t            \t- (string) (len=6) \"before\"\n        \t            \t+ (string) (len=6) \"after!\"\n        \t            \t }\n        \tTest:       \tTestCopyContentKeepsCellsAfterSourceOverwrite\n--- FAIL: TestCopyContentKeepsHyperlinkAfterSourceCompletesIt (0.00s)\n    view_test.go:1207: \n        \tError Trace:\t<repo>/pkg/gocui/view_test.go:1207\n        \tError:      \tNot equal: \n        \t            \texpected: \"https://example.co\"\n        \t            \tactual  : \"https://example.com\"\n        \t            \t\n        \t            \tDiff:\n        \t            \t--- Expected\n        \t            \t+++ Actual\n        \t            \t@@ -1 +1 @@\n        \t            \t-https://example.co\n        \t            \t+https://example.com\n        \tTest:       \tTestCopyContentKeepsHyperlinkAfterSourceCompletesIt\n--- FAIL: TestCopyContentKeepsOriginalTextAfterBothViewsWrite (0.00s)\n    view_test.go:1219: \n        \tError Trace:\t<repo>/pkg/gocui/view_test.go:1219\n        \tError:      \tNot equal: \n        \t            \texpected: \"a\\tbc\"\n        \t            \tactual  : \"a\\tbd\"\n        \t            \t\n        \t            \tDiff:\n        \t            \t--- Expected\n        \t            \t+++ Actual\n        \t            \t@@ -1 +1 @@\n        \t            \t-a\tbc\n        \t            \t+a\tbd\n        \tTest:       \tTestCopyContentKeepsOriginalTextAfterBothViewsWrite\nFAIL\nFAIL\tgithub.com/jesseduffield/lazygit/pkg/gocui\t0.003s\nFAIL\n",
+    "copy-regression-demonstration": "ok  \tgithub.com/jesseduffield/lazygit/pkg/gocui\t0.002s\n",
+    "copy-fixed-format": "go tool gofumpt -l -w .\npkg/gocui/view.go\n",
+    "copy-fixed-repro": "ok  \tgithub.com/jesseduffield/lazygit/pkg/gocui\t0.007s\n",
+    "copy-fixed-build": "go build -gcflags='all=-N -l'\n",
+    "copy-fixed-unit": "go test ./... -short\n?   \tgithub.com/jesseduffield/lazygit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/author_colors_repo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/i18n\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/integration_test\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app/daemon\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app/types\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/cheatsheet\t0.008s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands\t0.012s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/direnv\t0.009s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/git_commands\t0.160s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/git_config\t0.009s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/hosting_service\t0.017s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/models\t0.009s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/oscommands\t0.063s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/patch\t0.013s\n?   \tgithub.com/jesseduffield/lazygit/pkg/common\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/config\t0.337s\n?   \tgithub.com/jesseduffield/lazygit/pkg/constants\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/env\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/fakes\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gocui\t8.660s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui\t0.012s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/branchstack\t0.006s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/context\t0.008s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/context/traits\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/controllers\t0.010s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/controllers/helpers\t0.067s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/filetree\t0.078s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/mergeconflicts\t0.005s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/cherrypicking\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/diffing\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/filtering\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/marked_base_commit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/popup\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation\t0.017s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/authors\t0.015s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/graph\t0.314s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/icons\t0.014s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/services/custom_commands\t0.014s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/status\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/style\t(cached)\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/types\t0.012s\nok  \tgithub.com/jesseduffield/lazygit/pkg/i18n\t(cached)\nok  \tgithub.com/jesseduffield/lazygit/pkg/integration/clients\t0.015s\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/clients/injector\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/integration/components\t0.027s\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/am\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/bisect\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/branch\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/cherry_pick\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/commit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/config\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/conflicts\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/custom_commands\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/demo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/diff\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/file\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_and_search\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_by_author\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_by_path\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/interactive_rebase\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/main_view\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/misc\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/patch_building\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/reflog\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/remote\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/shared\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/shell_commands\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/stash\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/status\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/submodule\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/sync\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/tag\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/ui\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/undo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/worktree\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/types\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/jsonschema\t0.008s\n?   \tgithub.com/jesseduffield/lazygit/pkg/logs\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/logs/tail\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/snake\t0.012s\nok  \tgithub.com/jesseduffield/lazygit/pkg/tasks\t1.977s\nok  \tgithub.com/jesseduffield/lazygit/pkg/theme\t0.013s\n?   \tgithub.com/jesseduffield/lazygit/pkg/updates\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/utils\t0.537s\nok  \tgithub.com/jesseduffield/lazygit/pkg/utils/yaml_utils\t(cached)\n",
+    "copy-fixed-lint": "./scripts/gofumpt-check.sh\n./scripts/golangci-lint-shim.sh run\n0 issues.\n",
+    "copy-fixed-e2e": "go test -timeout 30m pkg/integration/clients/*.go\nok  \tcommand-line-arguments\t41.236s\n",
+    "copy-fixed-race": "?   \tgithub.com/jesseduffield/lazygit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/author_colors_repo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/i18n\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/cmd/integration_test\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app/daemon\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/app/types\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/cheatsheet\t1.026s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands\t1.033s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/direnv\t1.023s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/git_commands\t1.692s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/git_config\t1.023s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/hosting_service\t1.054s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/models\t1.017s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/oscommands\t1.149s\nok  \tgithub.com/jesseduffield/lazygit/pkg/commands/patch\t1.052s\n?   \tgithub.com/jesseduffield/lazygit/pkg/common\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/config\t2.056s\n?   \tgithub.com/jesseduffield/lazygit/pkg/constants\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/env\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/fakes\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gocui\t15.029s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui\t1.029s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/branchstack\t1.022s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/context\t1.028s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/context/traits\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/controllers\t1.037s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/controllers/helpers\t1.125s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/filetree\t1.284s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/mergeconflicts\t1.021s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/cherrypicking\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/diffing\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/filtering\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/modes/marked_base_commit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/popup\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation\t1.038s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/authors\t1.072s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/graph\t3.518s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/presentation/icons\t1.025s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/services/custom_commands\t1.022s\n?   \tgithub.com/jesseduffield/lazygit/pkg/gui/status\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/style\t1.022s\nok  \tgithub.com/jesseduffield/lazygit/pkg/gui/types\t1.013s\nok  \tgithub.com/jesseduffield/lazygit/pkg/i18n\t1.056s\nok  \tgithub.com/jesseduffield/lazygit/pkg/integration/clients\t1.020s\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/clients/injector\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/integration/components\t1.020s\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/am\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/bisect\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/branch\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/cherry_pick\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/commit\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/config\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/conflicts\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/custom_commands\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/demo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/diff\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/file\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_and_search\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_by_author\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/filter_by_path\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/interactive_rebase\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/main_view\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/misc\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/patch_building\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/reflog\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/remote\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/shared\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/shell_commands\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/stash\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/status\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/submodule\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/sync\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/tag\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/ui\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/undo\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/tests/worktree\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/integration/types\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/jsonschema\t1.009s\n?   \tgithub.com/jesseduffield/lazygit/pkg/logs\t[no test files]\n?   \tgithub.com/jesseduffield/lazygit/pkg/logs/tail\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/snake\t1.011s\nok  \tgithub.com/jesseduffield/lazygit/pkg/tasks\t2.979s\nok  \tgithub.com/jesseduffield/lazygit/pkg/theme\t1.014s\n?   \tgithub.com/jesseduffield/lazygit/pkg/updates\t[no test files]\nok  \tgithub.com/jesseduffield/lazygit/pkg/utils\t1.814s\nok  \tgithub.com/jesseduffield/lazygit/pkg/utils/yaml_utils\t1.015s\n",
+    "merge-copy-race": "==================\nWARNING: DATA RACE\nWrite at 0x00c000206300 by goroutine 10:\n  github.com/jesseduffield/lazygit/pkg/gocui.(*viewBuffer).writeASCII()\n      <run>/integrated/pkg/gocui/view.go:1554 +0xa68\n  github.com/jesseduffield/lazygit/pkg/gocui.(*viewBuffer).write()\n      <run>/integrated/pkg/gocui/view.go:1441 +0x7ef\n  github.com/jesseduffield/lazygit/pkg/gocui.(*View).write()\n      <run>/integrated/pkg/gocui/view.go:1374 +0x207\n  github.com/jesseduffield/lazygit/pkg/gocui.(*View).Write()\n      <run>/integrated/pkg/gocui/view.go:1353 +0xe9\n  github.com/jesseduffield/lazygit/pkg/gocui.(*View).WriteString()\n      <run>/integrated/pkg/gocui/view.go:1567 +0x57\n  github.com/jesseduffield/lazygit/pkg/gocui.TestCopyContentConcurrentOverwrite.func1()\n      <run>/integrated/pkg/gocui/copy_race_probe_test.go:21 +0x3f\n\nPrevious read at 0x00c000206300 by goroutine 9:\n  github.com/jesseduffield/lazygit/pkg/gocui.cells.String()\n      <run>/integrated/pkg/gocui/view.go:952 +0x2f8\n  github.com/jesseduffield/lazygit/pkg/gocui.(*View).BufferLines()\n      <run>/integrated/pkg/gocui/view.go:2352 +0x1af\n  github.com/jesseduffield/lazygit/pkg/gocui.TestCopyContentConcurrentOverwrite()\n      <run>/integrated/pkg/gocui/copy_race_probe_test.go:27 +0x1c7\n  testing.tRunner()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2195 +0x21c\n  testing.(*T).Run.gowrap1()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2260 +0x38\n\nGoroutine 10 (running) created at:\n  sync.(*WaitGroup).Go()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/sync/waitgroup.go:238 +0x72\n  testing.tRunner()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2195 +0x21c\n  testing.(*T).Run.gowrap1()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2260 +0x38\n\nGoroutine 9 (running) created at:\n  testing.(*T).Run()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2260 +0xb12\n  testing.runTests.func1()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2744 +0x84\n  testing.tRunner()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2195 +0x21c\n  testing.runTests()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2742 +0x9e9\n  testing.(*M).Run()\n      /home/linuxbrew/.linuxbrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2602 +0xf44\n  main.main()\n      _testmain.go:456 +0x164\n==================\n--- FAIL: TestCopyContentConcurrentOverwrite (0.00s)\n    testing.go:1867: race detected during execution of test\nFAIL\nFAIL\tgithub.com/jesseduffield/lazygit/pkg/gocui\t0.010s\nFAIL\n",
+    "fixed-copy-race": "ok  \tgithub.com/jesseduffield/lazygit/pkg/gocui\t1.009s\n",
+    "fixed-actual-delta": "ok  \tcommand-line-arguments\t0.751s\ngo test -timeout 30m pkg/integration/clients/*.go -run 'TestIntegration/diff/diff_renderer_metadata$'\n"
+  },
+  "probeCommands": {
+    "red": "go test -overlay=<expected-overlay> ./pkg/gocui -run ^TestCopyContentKeeps -count=1",
+    "focused": "go test ./pkg/gocui -run \"TestCopyContent|TestEraseInLineInCopiedContent\" -count=3",
+    "overwriteRace": "go test -race -overlay=<race-overlay> ./pkg/gocui -run ^TestCopyContentConcurrentOverwrite$ -count=1",
+    "renderer": "GOFLAGS=-overlay=<delta-overlay> just e2e diff/diff_renderer_metadata",
+    "race": "go test -race -p 4 ./... -short"
+  }
+}

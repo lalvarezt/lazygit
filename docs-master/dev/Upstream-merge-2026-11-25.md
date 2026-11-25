@@ -41,7 +41,7 @@ accepted.
 The copied-content erase test passes on the fork and the candidate. A separate
 carriage-return overwrite probe shows that a source view can change the cells
 of a copied view. The bug reproduces on the pre-merge fork, upstream, and the
-candidate. The user asked to fix it after this merge.
+merge. The follow-up below records the fix.
 
 The initial validation attempt filled `/tmp`. Placing test temporary files
 inside the repo then triggered the test for running outside the project. The
@@ -77,6 +77,23 @@ in 100,000-column lines the median is 2.5% to 5.9% slower at the left edge and
 0.13–0.17 µs and two extra allocations in three cases. All four 2,000-line SGR
 fixtures take less time and allocate fewer bytes. The raw records include the
 initial CPU-pinned run, where many cases slowed during the first two pairs.
+
+## Copied view content
+
+The follow-up keeps cells shared until a view writes to a row. It also
+isolates appends to original text, which stores tabs and carriage returns.
+Three regression tests cover source overwrite, hyperlink completion, and
+both views appending to the same original text. A concurrent overwrite
+probe reports a data race at `fcff1acbb` and passes after the fix.
+
+Copying a one-row view and overwriting the source goes from 1.30 to
+2.13 µs and allocates an extra 2.69 KB cell array. Copying 1,000 rows
+goes from 84 to 90 µs with the same allocation count. The 100,000-row
+copy has the same allocation count, with times that vary across pairs.
+The rechecked 2,000-line SGR fixture goes from 1.76 to 1.79 ms with
+the same allocations. The build, unit tests, lint, headless
+integration tests, race checks, and real Delta probe pass.
+See the [follow-up evidence](performance/copy-content-2026-11-25.json).
 
 ## Coverage limits
 

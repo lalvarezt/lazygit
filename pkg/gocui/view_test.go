@@ -1192,10 +1192,7 @@ func TestCopyContentKeepsCellsAfterSourceOverwrite(t *testing.T) {
 
 	source.WriteString("\rafter!")
 
-	/* EXPECTED:
 	assert.Equal(t, []string{"before"}, copied.BufferLines())
-	ACTUAL: */
-	assert.Equal(t, []string{"after!"}, copied.BufferLines())
 }
 
 func TestCopyContentKeepsHyperlinkAfterSourceCompletesIt(t *testing.T) {
@@ -1207,10 +1204,7 @@ func TestCopyContentKeepsHyperlinkAfterSourceCompletesIt(t *testing.T) {
 
 	source.WriteString("m")
 
-	/* EXPECTED:
 	assert.Equal(t, "https://example.co", copied.buf.lines[0].cells[0].hyperlink())
-	ACTUAL: */
-	assert.Equal(t, "https://example.com", copied.buf.lines[0].cells[0].hyperlink())
 }
 
 func TestCopyContentKeepsOriginalTextAfterBothViewsWrite(t *testing.T) {
@@ -1222,10 +1216,7 @@ func TestCopyContentKeepsOriginalTextAfterBothViewsWrite(t *testing.T) {
 	source.WriteString("c")
 	copied.WriteString("d")
 
-	/* EXPECTED:
 	assert.Equal(t, "a\tbc", source.DiffLineContents()[0].Text)
-	ACTUAL: */
-	assert.Equal(t, "a\tbd", source.DiffLineContents()[0].Text)
 }
 
 func TestApplySelTextColor(t *testing.T) {
