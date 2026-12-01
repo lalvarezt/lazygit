@@ -122,6 +122,10 @@ type View struct {
 	// true and viewLines to nil
 	viewLines []viewLine
 
+	// Cell width of the widest rendered line, computed on the first clamp.
+	widestViewLine      int
+	widestViewLineValid bool
+
 	// While a re-render is loading new content (see offscreen), the displayed
 	// buffer is only partially filled once we've swapped the off-screen render
 	// in: the task keeps appending lines after the first paint, up to the count
@@ -307,6 +311,7 @@ func (v *View) clearViewLines() {
 func (v *View) markViewLinesDirty() {
 	v.tainted = true
 	v.needsRedraw = true
+	v.widestViewLineValid = false
 }
 
 // RewrapContent wraps the view's content for the size the view has now, and puts
@@ -3141,17 +3146,21 @@ func (v *View) ClampOriginXToContent() {
 	}
 
 	v.refreshViewLinesIfNeeded()
-	widest := 0
-	for _, vline := range v.viewLines {
-		width := 0
-		for _, c := range vline.line {
-			width += c.width
+	if !v.widestViewLineValid {
+		widest := 0
+		for _, vline := range v.viewLines {
+			width := 0
+			for _, c := range vline.line {
+				width += c.width
+			}
+			widest = max(widest, width)
 		}
-		widest = max(widest, width)
+		v.widestViewLine = widest
+		v.widestViewLineValid = true
 	}
 
 	contentWidth := v.InnerWidth() - v.inclusionGutterWidth()
-	newOx := min(v.ox, max(0, widest-contentWidth))
+	newOx := min(v.ox, max(0, v.widestViewLine-contentWidth))
 	if newOx != v.ox {
 		v.SetOriginX(newOx)
 

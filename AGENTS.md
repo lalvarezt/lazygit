@@ -25,7 +25,8 @@ Windows box has only `just`).
   whenever you add/remove/rename an integration test or change keybindings, and
   commit the result. CI fails if these are stale.
 - `just format` — `go tool gofumpt -l -w .`. Run before every commit.
-- `just build` — build the binary.
+- `just build` — build the binary. After changing an interface, also run
+  `just unit-test` to compile test doubles such as `fakeGuiDriver`.
 - `just unit-test` — `go test ./... -short`.
 - `just e2e` — run all integration tests headlessly; `just e2e <name>` runs a
   single one headlessly too. `just e2e-cli <name>` runs one with a visible UI
@@ -378,6 +379,31 @@ self.c.Refresh(types.RefreshOptions{
 ```
 
 `Then` is a `func() error` and works with any non-`ASYNC` mode.
+
+## Fix data races when you find them
+
+Raise newly discovered races under the decision rules above and agree where
+the fix belongs. Fix a confirmed race in the same session. Use a separate
+base branch when the fix is independent of the current branch.
+
+## Keep mutexes internal to a type
+
+Publish shared model state on the UI thread. Use a mutex for state local to
+one type when callers can use its API without managing the lock.
+`PatchBuilder.mutex` and `View.writeMutex` are examples.
+
+## Keep UI-thread detection in debug builds
+
+Give callers separate entry points, such as `Refresh` and
+`RefreshFromWorker`, when behavior depends on the thread. Use `goid` only
+to assert that callers chose the right entry point in a debug build.
+
+## Use `WorktreePath()` for paths in the working tree
+
+When making a path relative to the checkout, use
+`self.c.Git().RepoPaths.WorktreePath()` as the base. `RepoPath()` points to
+the main repository from a linked worktree. Test path changes from a linked
+worktree.
 
 ## Integration test conventions
 

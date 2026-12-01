@@ -1626,6 +1626,42 @@ func TestClampOriginXToContent(t *testing.T) {
 	assert.Equal(t, 0, v.OriginX())
 }
 
+func TestClampOriginXTracksContentAndLayoutChanges(t *testing.T) {
+	v := NewView("name", 0, 0, 11, 5, OutputNormal) // InnerWidth 10
+	clamp := func(want int) {
+		t.Helper()
+		v.SetOriginX(50)
+		v.ClampOriginXToContent()
+		assert.Equal(t, want, v.OriginX())
+	}
+
+	v.SetContent("0123456789ab\n")
+	clamp(2)
+	v.WriteString("0123456789abcdefghij\n")
+	clamp(10)
+	v.OverwriteLines(1, "short\n")
+	clamp(2)
+
+	v.BeginOffscreenRender()
+	v.WriteString(strings.Repeat("界", 8))
+	clamp(2)
+	v.SwapInOffscreenRender()
+	clamp(6)
+
+	v.Wrap = true
+	v.RewrapContent()
+	clamp(0)
+	v.Wrap = false
+	v.x1 = 7 // InnerWidth 6
+	v.RewrapContent()
+	clamp(10)
+
+	replacement := NewView("replacement", 0, 0, 7, 5, OutputNormal)
+	replacement.SetContent("01234567")
+	v.CopyContent(replacement)
+	clamp(2)
+}
+
 // A marked line the view wraps is marked on every segment it is drawn as, so that
 // the mark doesn't look like it belongs to the first part of the line alone. The
 // gutter takes its columns out of the width the content wraps in.
