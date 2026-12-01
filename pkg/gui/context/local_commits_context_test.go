@@ -58,7 +58,7 @@ func TestAddMovingCommitsIndicator(t *testing.T) {
 }
 
 func TestAddCommitDropIndicatorBetweenUpdateRefRows(t *testing.T) {
-	items := updateRefRows([][]string{nil, {"a", "b", "c"}, nil, {"d"}}, 4)
+	items := updateRefRows([][]string{nil, {"a", "b", "c"}, nil, {"d"}}, 4, false)
 	assert.Equal(t, []int{1, 1, 1, 3}, lo.Map(items, func(item *NonModelItem, _ int) int { return item.Index }))
 
 	items = addCommitDropIndicator(

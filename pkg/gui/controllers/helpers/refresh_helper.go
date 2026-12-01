@@ -1711,7 +1711,7 @@ func (self *RefreshHelper) refreshWorktrees(env refreshEnv, branchesAreRefreshin
 	worktrees := self.loadWorktrees(env)
 
 	self.onUIThreadUnlessRepoChanged(env, func() {
-		self.c.Model().Worktrees = worktrees
+		self.c.Model().SetWorktrees(worktrees)
 
 		// A worktree inside our working tree is one of the files, so the files
 		// view has to be told about the ones we just loaded (see

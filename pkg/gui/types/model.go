@@ -11,6 +11,7 @@ import (
 func (self *Model) SetCommits(commits []*models.Commit) {
 	self.Commits = commits
 	self.commitsMergedLocally = *branchstack.CommitsMergedIntoLocalMainBranch(commits, self.Branches, self.mainBranchNames)
+	self.commitLayoutRevision++
 }
 
 func (self *Model) SetSubCommits(commits []*models.Commit) {
@@ -31,6 +32,15 @@ func (self *Model) SetMainBranchNames(names []string) {
 	self.mainBranchNames = slices.Clone(names)
 	self.SetCommits(self.Commits)
 	self.SetSubCommits(self.SubCommits)
+}
+
+func (self *Model) SetWorktrees(worktrees []*models.Worktree) {
+	self.Worktrees = worktrees
+	self.commitLayoutRevision++
+}
+
+func (self *Model) CommitLayoutRevision() uint64 {
+	return self.commitLayoutRevision
 }
 
 func (self *Model) CommitsMergedIntoLocalMainBranch() *set.Set[string] {

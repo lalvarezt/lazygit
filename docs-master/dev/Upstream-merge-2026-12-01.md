@@ -78,3 +78,23 @@ The measurements cover keyboard scroll and redraw, update-ref row preparation,
 commit viewport rendering, patch snapshots, and diff ingestion. They exclude
 physical trackpad timing, large branch-list scrolls, full drag latency, peak
 retained memory, Windows, and the hosted CI toolchain and Git matrix.
+
+## Sol review
+
+GPT-6.2 Sol reviewed the merge in four rounds at `xhigh`. The fourth round
+approved the current behavior diff. The loop used its data-loss extension
+because the third round found a root-range drop that could move branch refs.
+
+| Finding | Outcome | Evidence |
+| --- | --- | --- |
+| S1, blocker | Fixed | Root drops cannot leave update-ref todos before Git's first pick. The headless test covers an upward drop and two markers at the root. |
+| S2, should | Fixed | A refresh preserves a drag when its commit and marker rows match. It cancels the drag when either layout changes. The branch-deletion reproduction no longer panics. |
+| S3, should | Fixed | The drag caches marker groups and their formatted rows. Five traced mouse motions computed the groups `1,0,1,0,0` times. The first motion of each drag populated the cache. |
+| S4, nit | Follow-up | From `pkg/app`, Git finds 397 README commits with `:(top)README.md`. The startup filter path matches zero commits. |
+| N1, nit | Declined | Layout validation makes the release-time identity scan redundant, but the scan is harmless. Removing it would widen the behavior change. |
+| N2, blocker | Fixed | A range that includes the root cannot split the markers on its newest commit. The reproduction panicked with destination index 3 in a three-commit list before the fix. |
+
+The focused drag tests, the focused race test, `just generate`, `just format`,
+`just build`, `just unit-test`, `just lint`, and the full headless integration
+suite pass after the fixes. Both crash reproductions use the headless mouse
+driver.

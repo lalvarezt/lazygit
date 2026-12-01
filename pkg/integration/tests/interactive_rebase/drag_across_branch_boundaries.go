@@ -71,6 +71,7 @@ var DragAcrossBranchBoundaries = NewIntegrationTest(NewIntegrationTestArgs{
 		t.Git().
 			BranchNamesAt("HEAD~1", []string{"branch1"}).
 			BranchNamesAt("HEAD~2", []string{"branch1b"})
+		t.RefreshInBackground()
 
 		t.Views().Commits().
 			// Moving the pointer sideways doesn't show the update-ref rows yet

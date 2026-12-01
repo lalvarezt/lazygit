@@ -403,6 +403,7 @@ type Model struct {
 	mainBranchNames         []string
 	commitsMergedLocally    set.Set[string]
 	subCommitsMergedLocally set.Set[string]
+	commitLayoutRevision    uint64
 }
 
 type Mutexes struct {

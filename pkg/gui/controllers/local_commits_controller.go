@@ -188,6 +188,7 @@ func (self *LocalCommitsController) handleCommitDragPress(opts gocui.ViewMouseBi
 		maxDestination:   commitsDestination{index: maxInsertionIndex},
 		destination:      noCommitsDestination,
 	}
+	context.BeginCommitDrag(self.cancelCommitDragForLayoutChange)
 	self.restoreCommitDragHighlight()
 	return nil
 }
@@ -212,6 +213,9 @@ func (self *LocalCommitsController) commitDragInsertionBounds(startIndex int, en
 func (self *LocalCommitsController) handleCommitDrag(opts gocui.ViewMouseBindingOpts) error {
 	if self.commitDrag == nil {
 		return gocui.ErrKeybindingNotHandled
+	}
+	if !self.context().CheckCommitDragLayout() {
+		return nil
 	}
 
 	state := self.commitDrag
@@ -295,7 +299,8 @@ func (self *LocalCommitsController) commitDragDestination(viewIndex int) commits
 	} else if state.maxDestination.isAbove(destination) {
 		destination = state.maxDestination
 	}
-	if destination.leavesInPlace(updateRefBranches, state.startIndex, state.endIndex) {
+	if destination.leavesInPlace(updateRefBranches, state.startIndex, state.endIndex) ||
+		destination.leavesRefsBeforeRoot(updateRefBranches, state.startIndex, state.endIndex, len(context.GetItems())) {
 		return noCommitsDestination
 	}
 	return destination
@@ -329,6 +334,9 @@ func (self *LocalCommitsController) commitDragDestinationAtRow(
 func (self *LocalCommitsController) handleCommitDragRelease(gocui.ViewMouseBindingOpts) error {
 	if self.commitDrag == nil {
 		return gocui.ErrKeybindingNotHandled
+	}
+	if !self.context().CheckCommitDragLayout() {
+		return nil
 	}
 
 	state := self.commitDrag
@@ -365,10 +373,10 @@ func (self *LocalCommitsController) handleCommitDragRelease(gocui.ViewMouseBindi
 	// with the dragged commits.
 	destination := state.destination
 	destination.index += startIndex - state.startIndex
-	self.startMovingCommitsIndicator(state.destination)
+	movingIndicator := self.startMovingCommitsIndicator(state.destination)
 	if err := self.move(selectedCommits, startIndex, endIndex, destination, updateRefBranches,
-		func() error { self.stopMovingCommitsIndicator(); return nil }); err != nil {
-		self.stopMovingCommitsIndicator()
+		func() error { self.stopMovingCommitsIndicator(movingIndicator); return nil }); err != nil {
+		self.stopMovingCommitsIndicator(movingIndicator)
 		return err
 	}
 	return nil
@@ -378,7 +386,7 @@ func (self *LocalCommitsController) handleCommitDragRelease(gocui.ViewMouseBindi
 // is running, turning it into a spinner once the grace period elapses. The
 // ticker goroutine only ever touches state from the UI thread, where the
 // comparison against the current stop channel makes late callbacks harmless.
-func (self *LocalCommitsController) startMovingCommitsIndicator(destination commitsDestination) {
+func (self *LocalCommitsController) startMovingCommitsIndicator(destination commitsDestination) chan struct{} {
 	self.stopMovingCommitsIndicatorTicker()
 	stop := make(chan struct{})
 	self.movingCommitsIndicatorStop = stop
@@ -415,9 +423,13 @@ func (self *LocalCommitsController) startMovingCommitsIndicator(destination comm
 			}
 		}
 	})
+	return stop
 }
 
-func (self *LocalCommitsController) stopMovingCommitsIndicator() {
+func (self *LocalCommitsController) stopMovingCommitsIndicator(stop chan struct{}) {
+	if self.movingCommitsIndicatorStop != stop {
+		return
+	}
 	self.stopMovingCommitsIndicatorTicker()
 	self.clearCommitDragRows()
 	self.c.PostRefreshUpdateWithOptions(
@@ -485,8 +497,10 @@ func (self *LocalCommitsController) GetOnFocusLost() func(types.OnFocusLostOpts)
 // clearCommitDragRows removes the rows that a drag of commits shows: the drop
 // indicator and the update-ref rows.
 func (self *LocalCommitsController) clearCommitDragRows() {
-	self.context().ClearDropInsertionIndex()
-	self.context().SetShowUpdateRefRows(false)
+	if self.commitDrag != nil {
+		return
+	}
+	self.context().EndCommitDrag()
 }
 
 func (self *LocalCommitsController) cancelCommitDrag() {
@@ -495,6 +509,16 @@ func (self *LocalCommitsController) cancelCommitDrag() {
 	self.c.GocuiGui().CancelMouseCapture()
 	self.clearCommitDragRows()
 	self.c.PostRefreshUpdate(self.context())
+}
+
+func (self *LocalCommitsController) cancelCommitDragForLayoutChange() {
+	gestureHeld := self.commitDrag != nil
+	self.dragAutoscroller.Cancel()
+	self.commitDrag = nil
+	self.stopMovingCommitsIndicatorTicker()
+	if gestureHeld {
+		self.c.GocuiGui().CancelMouseCapture()
+	}
 }
 
 func (self *LocalCommitsController) handleCommitDragCancel() error {
@@ -522,6 +546,9 @@ func (self *LocalCommitsController) canCommitDragAutoscroll(direction int) bool 
 
 func (self *LocalCommitsController) handleCommitDragAutoscroll(viewIndex int) bool {
 	if self.commitDrag == nil {
+		return false
+	}
+	if !self.context().CheckCommitDragLayout() {
 		return false
 	}
 
@@ -1294,6 +1321,16 @@ func (self commitsDestination) leavesInPlace(updateRefBranches [][]string, start
 	return self.index > startIdx && self.index <= endIdx
 }
 
+// A branch needs a commit to point at after taking the moved commits out.
+// The rebase has no base commit when the moved block ends at the root.
+func (self commitsDestination) leavesRefsBeforeRoot(updateRefBranches [][]string, startIdx int, endIdx int, commitCount int) bool {
+	if endIdx != commitCount-1 {
+		return false
+	}
+	return self.index < startIdx && len(updateRefBranchesAt(updateRefBranches, endIdx)) > 0 ||
+		self.index == startIdx && self.updateRefsAbove < len(updateRefBranchesAt(updateRefBranches, startIdx))
+}
+
 // How many rows the commits from startIdx to endIdx move when they move to
 // this destination; negative if they move up.
 func (self commitsDestination) offset(startIdx int, endIdx int) int {
@@ -1400,6 +1437,12 @@ func (self *LocalCommitsController) move(
 	}
 
 	commits := self.c.Model().Commits
+	if destination.leavesRefsBeforeRoot(updateRefBranches, startIdx, endIdx, len(commits)) {
+		if onComplete != nil {
+			return onComplete()
+		}
+		return nil
+	}
 	destinationIdx, branchesAbove := moveCommitsToArgs(updateRefBranches, startIdx, endIdx, destination)
 	return self.c.WithWaitingStatusBlockingInput(types.WaitingStatusOpts{
 		Message:              self.c.Tr.MovingStatus,

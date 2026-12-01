@@ -28,10 +28,24 @@ type LocalCommitsContext struct {
 	*SearchTrait
 
 	dropIndicator *commitDropIndicator
+	dragLayout    *commitDragLayout
 	// Whether to show a row for each of the branches that UpdateRefBranches
 	// returns, while commits are dragged, so that they can be dropped between
 	// them.
 	showUpdateRefRows bool
+}
+
+type commitDragLayout struct {
+	revision      uint64
+	commits       []*models.Commit
+	operation     models.WorkingTreeState
+	cancel        func()
+	refsLoaded    bool
+	refsEnabled   bool
+	refs          [][]string
+	rows          []*NonModelItem
+	rowHashLength int
+	rowIcons      bool
 }
 
 type commitDropIndicator struct {
@@ -169,15 +183,32 @@ func pullRequestBranchAt(
 // UpdateRefBranches returns, for each commit, the branches of a stack that
 // point at it and that git updates when rebasing it. Their update-ref todos
 // are the boundaries between the branches of the stack when we move commits.
-// Returns nil if the rebase.updateRefs config is off, or if a rebase is in
-// progress; moving commits then edits the rebase todo, where update-ref todos
-// are rows of their own.
+// Returns nil when there are no update-ref rows. During a rebase the todo
+// already contains the update-ref rows.
 func (self *LocalCommitsContext) UpdateRefBranches() [][]string {
+	if self.CheckCommitDragLayout() {
+		layout := self.dragLayout
+		if !layout.refsLoaded {
+			layout.refsEnabled = self.updateRefsEnabled()
+			layout.refs = self.loadUpdateRefBranches(layout.refsEnabled)
+			layout.refsLoaded = true
+		}
+		return layout.refs
+	}
+	return self.loadUpdateRefBranches(self.updateRefsEnabled())
+}
+
+func (self *LocalCommitsContext) updateRefsEnabled() bool {
 	c := self.ListContextTrait.c
-	if !c.Git().Config.GetRebaseUpdateRefs() || c.Model().WorkingTreeStateAtLastCommitRefresh.Any() {
+	return !c.Model().WorkingTreeStateAtLastCommitRefresh.Any() && c.Git().Config.GetRebaseUpdateRefs()
+}
+
+func (self *LocalCommitsContext) loadUpdateRefBranches(enabled bool) [][]string {
+	if !enabled {
 		return nil
 	}
 
+	c := self.ListContextTrait.c
 	return updateRefBranches(
 		c.Model().Commits,
 		c.Model().Branches,
@@ -186,6 +217,56 @@ func (self *LocalCommitsContext) UpdateRefBranches() [][]string {
 		c.Model().Worktrees,
 		c.Model().CommitsMergedIntoLocalMainBranch(),
 	)
+}
+
+func (self *LocalCommitsContext) BeginCommitDrag(cancel func()) {
+	model := self.ListContextTrait.c.Model()
+	self.dragLayout = &commitDragLayout{
+		revision:  model.CommitLayoutRevision(),
+		commits:   model.Commits,
+		operation: model.WorkingTreeStateAtLastCommitRefresh,
+		cancel:    cancel,
+	}
+}
+
+func (self *LocalCommitsContext) EndCommitDrag() {
+	self.dragLayout = nil
+	self.ClearDropInsertionIndex()
+	self.showUpdateRefRows = false
+}
+
+// CheckCommitDragLayout validates the indices shared by the drag and the view.
+// Commit and ref rows need comparing only when their inputs change.
+func (self *LocalCommitsContext) CheckCommitDragLayout() bool {
+	layout := self.dragLayout
+	if layout == nil {
+		return false
+	}
+	model := self.ListContextTrait.c.Model()
+	revision := model.CommitLayoutRevision()
+	enabled := layout.refsLoaded && self.updateRefsEnabled()
+	if revision == layout.revision && enabled == layout.refsEnabled &&
+		model.WorkingTreeStateAtLastCommitRefresh == layout.operation {
+		return true
+	}
+	if model.WorkingTreeStateAtLastCommitRefresh != layout.operation ||
+		!slices.EqualFunc(layout.commits, model.Commits, sameCommitDragRow) ||
+		layout.refsLoaded && !slices.EqualFunc(layout.refs, self.loadUpdateRefBranches(enabled), slices.Equal[[]string]) {
+		self.EndCommitDrag()
+		layout.cancel()
+		return false
+	}
+
+	layout.revision = revision
+	layout.commits = model.Commits
+	layout.refsEnabled = enabled
+	return true
+}
+
+func sameCommitDragRow(a *models.Commit, b *models.Commit) bool {
+	return a.Hash() == b.Hash() && a.Action == b.Action && a.ActionFlag == b.ActionFlag &&
+		(a.Status == models.StatusConflicted) == (b.Status == models.StatusConflicted) &&
+		(!a.IsTODO() || a.Name == b.Name)
 }
 
 func updateRefBranches(
@@ -213,14 +294,21 @@ func updateRefBranches(
 		}
 	}
 
-	return lo.Map(commits, func(commit *models.Commit, _ int) []string {
+	hasRefs := false
+	refs := lo.Map(commits, func(commit *models.Commit, _ int) []string {
 		// The commits list doesn't mark the branches at commits that are merged
 		// into a main branch, be it its remote branch or the local one
 		if commit.Status == models.StatusMerged || mergedLocally.Includes(commit.Hash()) {
 			return nil
 		}
-		return branchesByHash[commit.Hash()]
+		branches := branchesByHash[commit.Hash()]
+		hasRefs = hasRefs || len(branches) > 0
+		return branches
 	})
+	if !hasRefs {
+		return nil
+	}
+	return refs
 }
 
 func NewLocalCommitsContext(c *ContextCommon) *LocalCommitsContext {
@@ -268,6 +356,7 @@ func NewLocalCommitsContext(c *ContextCommon) *LocalCommitsContext {
 	}
 
 	getNonModelItems := func() []*NonModelItem {
+		ctx.CheckCommitDragLayout()
 		result := []*NonModelItem{}
 		if c.Model().WorkingTreeStateAtLastCommitRefresh.CanShowTodos() {
 			if c.Model().WorkingTreeStateAtLastCommitRefresh.Rebasing {
@@ -334,8 +423,8 @@ func NewLocalCommitsContext(c *ContextCommon) *LocalCommitsContext {
 		} else {
 			updateRefRowsBelowIndicator := 0
 			if ctx.showUpdateRefRows {
-				updateRefBranches := ctx.UpdateRefBranches()
-				result = updateRefRows(updateRefBranches, c.UserConfig().Gui.CommitHashLength)
+				updateRefBranches := ctx.dragLayout.refs
+				result = ctx.commitDragUpdateRefRows()
 				if idx := dropIndicator.insertionIndex; idx >= 0 && idx < len(updateRefBranches) {
 					updateRefRowsBelowIndicator = len(updateRefBranches[idx]) - dropIndicator.updateRefsAbove
 				}
@@ -382,10 +471,22 @@ func NewLocalCommitsContext(c *ContextCommon) *LocalCommitsContext {
 	return ctx
 }
 
+func (self *LocalCommitsContext) commitDragUpdateRefRows() []*NonModelItem {
+	layout := self.dragLayout
+	hashLength := self.ListContextTrait.c.UserConfig().Gui.CommitHashLength
+	showIcons := icons.IsIconEnabled()
+	if layout.rows == nil || hashLength != layout.rowHashLength || showIcons != layout.rowIcons {
+		layout.rows = updateRefRows(layout.refs, hashLength, showIcons)
+		layout.rowHashLength = hashLength
+		layout.rowIcons = showIcons
+	}
+	return layout.rows
+}
+
 // updateRefRows returns a row for each of the given update-ref branches, above
 // its commit. The row is a horizontal line across the hash column, followed by
 // the name of the branch.
-func updateRefRows(updateRefBranches [][]string, hashLength int) []*NonModelItem {
+func updateRefRows(updateRefBranches [][]string, hashLength int, showIcons bool) []*NonModelItem {
 	lineWidth := hashLength
 	if lineWidth == 0 {
 		// There is no hash column; show a short line anyway
@@ -393,7 +494,7 @@ func updateRefRows(updateRefBranches [][]string, hashLength int) []*NonModelItem
 	}
 	line := strings.Repeat("─", lineWidth)
 	branchIcon := ""
-	if icons.IsIconEnabled() {
+	if showIcons {
 		branchIcon = icons.BRANCH_ICON + " "
 	}
 
@@ -439,7 +540,8 @@ func addCommitDropIndicator(
 	}
 	insertAt -= itemsBelow
 
-	return slices.Insert(items, insertAt, &NonModelItem{
+	result := append(make([]*NonModelItem, 0, len(items)+1), items...)
+	return slices.Insert(result, insertAt, &NonModelItem{
 		Index:   indicator.insertionIndex,
 		Content: style.FgCyan.SetBold().Sprintf("━━━━━━ %s ━━━━━━", label),
 		Column:  6, // align with the commit subject
