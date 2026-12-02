@@ -20,17 +20,6 @@ func TestTcellFillAreaRuneEncoding(t *testing.T) {
 	}
 }
 
-func TestTcellFillAreaASCIIAllocations(t *testing.T) {
-	var buffer tcell.CellBuffer
-	buffer.Resize(1, 1)
-	for r := rune(0); r < utf8.RuneSelf; r++ {
-		allocs := testing.AllocsPerRun(10, func() {
-			buffer.FillArea(0, 0, 1, 1, r, tcell.StyleDefault)
-		})
-		assert.Zero(t, allocs, "rune %U", r)
-	}
-}
-
 func BenchmarkTcellFillArea(b *testing.B) {
 	for _, size := range []struct {
 		name          string

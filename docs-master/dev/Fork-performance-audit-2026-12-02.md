@@ -51,11 +51,12 @@ The 50,000-line Git-colored writer is 46.5% faster in isolation. It allocates
   9 ns for a one-cell ASCII fill. It removes six allocations and 24 bytes
   from a redraw of six short or empty views. All four median paired times
   for those screens stay within 2% of the fork with upstream's fill restored.
-  Restoring upstream's fill changes one small blank-view draw from zero to
-  one allocation. The audit recommends restoring upstream's fill to remove
-  the vendor patch. With upstream's fill, the gocui test suite passes when
-  the two allocation-specific tests are excluded. Those tests would need to
-  account for the upstream conversion.
+  The fork now uses upstream's fill. The view-draw test allows one allocation
+  for clearing blank rows. The fill test still checks rune encoding and the
+  benchmark still measures fill allocations. Five paired runs with the
+  final change confirm that all six redraw cases stay within 2% of the
+  task-start code. The four short or empty cases each add six allocations
+  and 24 bytes per redraw.
 - **Horizontal scroll.** The controller's left and right key handlers with
   redraws take 0.77 ms on a stable 50,000-line diff, down from 50.32 ms with
   the upstream width scan. The same action pair after an overwrite takes
@@ -84,3 +85,6 @@ physical terminal latency, end-to-end cold startup, peak retained memory, and
 the elapsed time of a full mouse drag. The recorded evidence includes all
 paired samples, commands, overlays, fixture hashes, and binary hashes.
 [Raw measurements](performance/fork-audit-2026-12-02.json)
+
+The final fill restoration passes `just format`, `just build`,
+`just unit-test`, `just lint`, `just e2e`, and `go test -race ./pkg/gocui`.

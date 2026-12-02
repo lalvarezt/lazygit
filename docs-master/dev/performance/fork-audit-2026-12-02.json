@@ -7755,5 +7755,296 @@
         ]
       }
     }
+  },
+  "fillRestoration": {
+    "runner": "const fs = require('node:fs');\nconst path = require('node:path');\nconst crypto = require('node:crypto');\nconst { execFileSync } = require('node:child_process');\n\nconst audit = __dirname;\nconst root = path.dirname(path.dirname(audit));\nconst output = path.join(audit, 'fill-restoration');\nconst sides = {\n  before: path.resolve(audit, '../merge-upstream-a47487d3d/candidate'),\n  after: root,\n};\nconst fixture = path.join(audit, 'extra/blank-gui_test.go');\nconst controls = {\n  GOFLAGS: '-mod=vendor', GOTOOLCHAIN: 'local', TERM: 'xterm-256color',\n  FORCE_COLOR: '1', CLICOLOR_FORCE: '1', GOMAXPROCS: '1', GOGC: '100',\n  GOMEMLIMIT: '2GiB',\n};\nconst env = { ...process.env, ...controls };\ndelete env.NO_COLOR;\nconst run = (cwd, command, args) => execFileSync(command, args, {\n  cwd, env, encoding: 'utf8', maxBuffer: 8e6,\n});\nconst hash = data => crypto.createHash('sha256').update(data).digest('hex');\nconst taskStart = '4e943f23b';\nconst baseline = '7b3a6446c';\nconst compare = ['pkg', 'vendor', 'go.mod', 'go.sum'];\nif (run(root, 'git', ['diff', baseline, taskStart, '--', ...compare]).trim()) {\n  throw Error('Benchmark baseline source differs from task start');\n}\nif (run(sides.before, 'git', ['status', '--porcelain', '--untracked-files=normal']).trim()) {\n  throw Error('Benchmark baseline checkout differs from its revision');\n}\nfs.mkdirSync(output, { recursive: true });\nconst bins = {};\nfor (const [label, cwd] of Object.entries(sides)) {\n  const overlay = path.join(output, label + '-overlay.json');\n  const spec = { Replace: { [path.join(cwd, 'pkg/gocui/zz_audit_blank_test.go')]: fixture } };\n  fs.writeFileSync(overlay, JSON.stringify(spec, null, 2) + '\\n');\n  const binary = path.join(output, label + '.test');\n  const args = ['test', '-c', '-overlay', overlay, '-o', binary, './pkg/gocui'];\n  run(cwd, 'go', args);\n  bins[label] = { cwd, args, overlay: spec, binary, sha256: hash(fs.readFileSync(binary)) };\n}\nconst samples = [];\nfor (let round = 0; round < 5; round++) {\n  for (const label of round % 2 === 0 ? ['before', 'after'] : ['after', 'before']) {\n    const { cwd, binary } = bins[label];\n    const args = ['-c', '19', binary, '-test.run=^$', '-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$',\n      '-test.benchmem', '-test.benchtime=240ms', '-test.cpu=1'];\n    const stdout = run(path.join(cwd, 'pkg/gocui'), 'taskset', args);\n    const rows = stdout.split('\\n').filter(line => /^Benchmark\\S+\\s+\\d+/.test(line));\n    if (rows.length !== 6) throw Error('Expected six redraw cases');\n    samples.push({ round, label, args: ['taskset', ...args], rows });\n  }\n}\nconst data = {\n  taskStart: run(root, 'git', ['rev-parse', taskStart]).trim(),\n  baseline: run(sides.before, 'git', ['rev-parse', 'HEAD']).trim(),\n  go: run(root, 'go', ['version']).trim(),\n  controls, fixture, fixtureHash: hash(fs.readFileSync(fixture)),\n  candidateSourceDiff: run(root, 'git', ['diff', taskStart, '--', ...compare]),\n  bins, samples,\n};\nfs.writeFileSync(path.join(output, 'samples.json'), JSON.stringify(data, null, 2) + '\\n');\nconst cases = new Map();\nfor (const sample of samples) {\n  for (const row of sample.rows) {\n    const match = row.match(/^(Benchmark\\S+)\\s+\\d+\\s+([0-9.]+) ns\\/op\\s+(\\d+) B\\/op\\s+(\\d+) allocs\\/op/);\n    if (!match) throw Error('Invalid benchmark row: ' + row);\n    const [, name, ns, bytes, allocs] = match;\n    if (!cases.has(name)) cases.set(name, []);\n    (cases.get(name)[sample.round] ??= {})[sample.label] = { ns: Number(ns), bytes: Number(bytes), allocs: Number(allocs) };\n  }\n}\nconst median = values => [...values].sort((a, b) => a - b)[2];\nfor (const [name, rounds] of cases) {\n  const ratio = median(rounds.map(r => r.after.ns / r.before.ns));\n  const before = median(rounds.map(r => r.before.ns))/1000;\n  const after = median(rounds.map(r => r.after.ns))/1000;\n  const bytes = median(rounds.map(r => r.after.bytes-r.before.bytes));\n  const allocs = median(rounds.map(r => r.after.allocs-r.before.allocs));\n  console.log(name, before.toFixed(2), after.toFixed(2), ((ratio-1)*100).toFixed(2), bytes, allocs);\n}\n",
+    "taskStart": "4e943f23ba765fdf028c7409a4550ac354749f4a",
+    "baseline": "7b3a6446c845a12e9adf590ddac934db3047f0fe",
+    "go": "go version go1.27.4 linux/amd64",
+    "controls": {
+      "GOFLAGS": "-mod=vendor",
+      "GOTOOLCHAIN": "local",
+      "TERM": "xterm-256color",
+      "FORCE_COLOR": "1",
+      "CLICOLOR_FORCE": "1",
+      "GOMAXPROCS": "1",
+      "GOGC": "100",
+      "GOMEMLIMIT": "2GiB"
+    },
+    "fixture": "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/extra/blank-gui_test.go",
+    "fixtureHash": "4fa997a7a7b0c2a5f65bb965d79dff68cad8b27cf548ffa36e0bfce366813202",
+    "candidateSourceDiff": "diff --git a/pkg/gocui/tcell_fill_test.go b/pkg/gocui/tcell_fill_test.go\nindex 20f53104e..3a9431e78 100644\n--- a/pkg/gocui/tcell_fill_test.go\n+++ b/pkg/gocui/tcell_fill_test.go\n@@ -20,17 +20,6 @@ func TestTcellFillAreaRuneEncoding(t *testing.T) {\n \t}\n }\n \n-func TestTcellFillAreaASCIIAllocations(t *testing.T) {\n-\tvar buffer tcell.CellBuffer\n-\tbuffer.Resize(1, 1)\n-\tfor r := rune(0); r < utf8.RuneSelf; r++ {\n-\t\tallocs := testing.AllocsPerRun(10, func() {\n-\t\t\tbuffer.FillArea(0, 0, 1, 1, r, tcell.StyleDefault)\n-\t\t})\n-\t\tassert.Zero(t, allocs, \"rune %U\", r)\n-\t}\n-}\n-\n func BenchmarkTcellFillArea(b *testing.B) {\n \tfor _, size := range []struct {\n \t\tname          string\ndiff --git a/pkg/gocui/view_test.go b/pkg/gocui/view_test.go\nindex 8a0947219..c02e7271c 100644\n--- a/pkg/gocui/view_test.go\n+++ b/pkg/gocui/view_test.go\n@@ -116,7 +116,8 @@ func TestViewDrawAllocations(t *testing.T) {\n \tv := NewView(\"diff\", 0, 0, 7, 4, OutputNormal)\n \tv.SetContent(\"界é \\x1b[32mtext\\x1b[0m\\nshort\")\n \tv.draw(true)\n-\tassert.Zero(t, testing.AllocsPerRun(100, func() { v.draw(true) }))\n+\t// Clearing the blank rows allows one allocation for the fill character.\n+\tassert.LessOrEqual(t, testing.AllocsPerRun(100, func() { v.draw(true) }), 1.0)\n }\n \n func TestWriteString(t *testing.T) {\ndiff --git a/vendor/github.com/stefanhaller/tcell/v3/cell.go b/vendor/github.com/stefanhaller/tcell/v3/cell.go\nindex 4c69b99c7..218a48fb8 100644\n--- a/vendor/github.com/stefanhaller/tcell/v3/cell.go\n+++ b/vendor/github.com/stefanhaller/tcell/v3/cell.go\n@@ -289,13 +289,7 @@ func (cb *CellBuffer) FillArea(x, y, w, h int, r rune, style Style) {\n \tif x0 >= x1 {\n \t\treturn\n \t}\n-\tvar str string\n-\tif r >= 0 && r < utf8.RuneSelf {\n-\t\t// Single-byte slice conversions share Go's static byte strings.\n-\t\tstr = string([]byte{byte(r)})\n-\t} else {\n-\t\tstr = string(r)\n-\t}\n+\tstr := string(r)\n \tfor row := y0; row < y1; row++ {\n \t\tcells := cb.cells[row*cb.w+x0 : row*cb.w+x1]\n \t\tfor i := range cells {\n",
+    "bins": {
+      "before": {
+        "cwd": "/home/lalvarezt/git-repos/lazygit/.git/merge-upstream-a47487d3d/candidate",
+        "args": [
+          "test",
+          "-c",
+          "-overlay",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before-overlay.json",
+          "-o",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "./pkg/gocui"
+        ],
+        "overlay": {
+          "Replace": {
+            "/home/lalvarezt/git-repos/lazygit/.git/merge-upstream-a47487d3d/candidate/pkg/gocui/zz_audit_blank_test.go": "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/extra/blank-gui_test.go"
+          }
+        },
+        "binary": "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+        "sha256": "dc015b206c6e7a14accad2542d105151ca131b3996229b7ee60bd99c93979e2b"
+      },
+      "after": {
+        "cwd": "/home/lalvarezt/git-repos/lazygit",
+        "args": [
+          "test",
+          "-c",
+          "-overlay",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after-overlay.json",
+          "-o",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "./pkg/gocui"
+        ],
+        "overlay": {
+          "Replace": {
+            "/home/lalvarezt/git-repos/lazygit/pkg/gocui/zz_audit_blank_test.go": "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/extra/blank-gui_test.go"
+          }
+        },
+        "binary": "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+        "sha256": "3a928a24aeb3b16cec8b03bc2c28828ba3cb85a8b58c3faebe3d3313b0c9c734"
+      }
+    },
+    "samples": [
+      {
+        "round": 0,
+        "label": "before",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1578\t    179851 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     541\t    500784 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5409\t     54685 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5413\t     55399 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1622\t    177596 ns/op\t    4560 B/op\t     967 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1765\t    184113 ns/op\t    4560 B/op\t     967 allocs/op"
+        ]
+      },
+      {
+        "round": 0,
+        "label": "after",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1578\t    179090 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     562\t    501321 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5425\t     53945 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5409\t     57884 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1896\t    155371 ns/op\t    4584 B/op\t     973 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1915\t    159380 ns/op\t    4584 B/op\t     973 allocs/op"
+        ]
+      },
+      {
+        "round": 1,
+        "label": "after",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1569\t    178560 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     588\t    494742 ns/op\t   25523 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5420\t     53807 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5428\t     53652 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1833\t    158241 ns/op\t    4584 B/op\t     973 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1886\t    154534 ns/op\t    4584 B/op\t     973 allocs/op"
+        ]
+      },
+      {
+        "round": 1,
+        "label": "before",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1584\t    178538 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     570\t    501297 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5406\t     53935 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5402\t     54575 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1862\t    156211 ns/op\t    4560 B/op\t     967 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1834\t    157603 ns/op\t    4560 B/op\t     967 allocs/op"
+        ]
+      },
+      {
+        "round": 2,
+        "label": "before",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1586\t    178686 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     558\t    517310 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5350\t     55934 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5398\t     60921 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1423\t    172355 ns/op\t    4560 B/op\t     967 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1824\t    157754 ns/op\t    4560 B/op\t     967 allocs/op"
+        ]
+      },
+      {
+        "round": 2,
+        "label": "after",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1363\t    187922 ns/op\t   13591 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     582\t    497607 ns/op\t   25523 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    4863\t     55817 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5415\t     53779 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1884\t    154301 ns/op\t    4584 B/op\t     973 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1892\t    154257 ns/op\t    4584 B/op\t     973 allocs/op"
+        ]
+      },
+      {
+        "round": 3,
+        "label": "after",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1590\t    178715 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     572\t    502726 ns/op\t   25523 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5414\t     53718 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5427\t     53706 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1915\t    154438 ns/op\t    4584 B/op\t     973 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1878\t    154364 ns/op\t    4584 B/op\t     973 allocs/op"
+        ]
+      },
+      {
+        "round": 3,
+        "label": "before",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1580\t    180428 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     567\t    503356 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5412\t     54866 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5410\t     53998 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1891\t    155156 ns/op\t    4560 B/op\t     967 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1898\t    155491 ns/op\t    4560 B/op\t     967 allocs/op"
+        ]
+      },
+      {
+        "round": 4,
+        "label": "before",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/before.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1581\t    178381 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     566\t    497369 ns/op\t   25524 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5404\t     53750 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5418\t     54524 ns/op\t    2664 B/op\t     493 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1882\t    156849 ns/op\t    4560 B/op\t     967 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1882\t    155199 ns/op\t    4560 B/op\t     967 allocs/op"
+        ]
+      },
+      {
+        "round": 4,
+        "label": "after",
+        "args": [
+          "taskset",
+          "-c",
+          "19",
+          "/home/lalvarezt/git-repos/lazygit/.git/performance-divergence/fill-restoration/after.test",
+          "-test.run=^$",
+          "-test.bench=^(BenchmarkAuditBlankGuiFlush|BenchmarkGuiFlush)$",
+          "-test.benchmem",
+          "-test.benchtime=240ms",
+          "-test.cpu=1"
+        ],
+        "rows": [
+          "BenchmarkGuiFlush/80x24     \t    1580\t    178651 ns/op\t   13592 B/op\t    1022 allocs/op",
+          "BenchmarkGuiFlush/160x48    \t     564\t    496665 ns/op\t   25523 B/op\t    1953 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=false         \t    5432\t     53651 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/80x24/short=true          \t    5400\t     53837 ns/op\t    2688 B/op\t     499 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=false        \t    1914\t    156973 ns/op\t    4584 B/op\t     973 allocs/op",
+          "BenchmarkAuditBlankGuiFlush/160x48/short=true         \t    1918\t    154042 ns/op\t    4584 B/op\t     973 allocs/op"
+        ]
+      }
+    ]
   }
 }
