@@ -30,7 +30,9 @@ Windows box has only `just`).
 - `just unit-test` — `go test ./... -short`.
 - `just e2e` — run all integration tests headlessly; `just e2e <name>` runs a
   single one headlessly too. `just e2e-cli <name>` runs one with a visible UI
-  (most useful with `--sandbox` or `--slow`).
+  (most useful with `--sandbox` or `--slow`). Before handing off, run each
+  integration test you add or change with `just e2e-race <name>`. CI runs
+  the whole suite with the race detector.
 - `just lint` — run golangci-lint.
 
 ## Prefer gopls MCP tools for Go symbol questions

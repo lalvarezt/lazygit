@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gdamore/tcell/v3"
-	"github.com/gdamore/tcell/v3/vt"
+	"github.com/stefanhaller/tcell/v3"
+	"github.com/stefanhaller/tcell/v3/vt"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -45,7 +45,8 @@ func TestSuspendWaitsForTerminalRead(t *testing.T) {
 		readReturned: make(chan struct{}),
 		stopped:      make(chan struct{}),
 	}
-	screen, err := tcell.NewTerminfoScreenFromTty(term)
+	// Hold the read during shutdown without waiting for a terminal reply.
+	screen, err := tcell.NewTerminfoScreenFromTty(term, tcell.OptNegotiation(false))
 	if !assert.NoError(t, err) {
 		return
 	}
@@ -58,7 +59,7 @@ func TestSuspendWaitsForTerminalRead(t *testing.T) {
 	t.Cleanup(release)
 
 	term.holdRead.Store(true)
-	assert.NoError(t, term.Drain())
+	term.KeyTap(vt.KeyA)
 	select {
 	case <-term.readPaused:
 	case <-time.After(time.Second):

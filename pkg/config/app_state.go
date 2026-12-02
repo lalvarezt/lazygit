@@ -235,7 +235,6 @@ func writeAndClose(file *os.File, content []byte) error {
 // AppState stores data between runs of the app like when the last update check
 // was performed and which other repos have been checked out
 type AppState struct {
-	LastUpdateCheck     int64
 	RecentRepos         []string
 	StartupPopupVersion int
 	LastVersion         string // this is the last version the user was using, for the purpose of showing release notes
@@ -245,7 +244,57 @@ type AppState struct {
 	ShellCommandsHistory []string `yaml:"customcommandshistory"`
 
 	HideCommandLog bool
+
+	Updates UpdatesState
+
+	// The sizes of the side panels that the user set by dragging the boundary
+	// between them and the main view, for each layout
+	SidePanelSizes map[SidePanelLayout][]SidePanelSize
 }
+
+// UpdatesState is what lazygit remembers about updates
+type UpdatesState struct {
+	// When the last successful check for an update happened (Unix time), and
+	// the latest version that it found
+	LastCheck     int64
+	LatestVersion string
+
+	// The version that the user doesn't want to be reminded of
+	SkippedVersion string
+	// When the user responds to the update menu in any way other than skipping
+	// the version, lazygit doesn't show it at startup again until the next
+	// day. This is the start of that day (Unix time).
+	RemindAfter int64
+}
+
+// SidePanelSize is a size of the side panels that the user set by dragging the
+// boundary between them and the main view.
+type SidePanelSize struct {
+	// The size of the screen at the time: its width if the side panels are
+	// left of the main view, otherwise its height without the line at the
+	// bottom of the screen
+	ScreenSize int
+	// The fraction of ScreenSize that the side panels took up
+	Ratio float64
+}
+
+// SidePanelLayout names an arrangement of the side panels relative to the main
+// view. It only covers the arrangements that show both.
+type SidePanelLayout string
+
+const (
+	// The side panels are left of the main view.
+	SidePanelLayoutNormal SidePanelLayout = "normal"
+	// The side panels are above the main view (portrait mode).
+	SidePanelLayoutNormalPortrait SidePanelLayout = "normalPortrait"
+	// The side panels are left of the main view, and the main view is split
+	// into two panes side by side.
+	SidePanelLayoutSplitMainPanel SidePanelLayout = "splitMainPanel"
+	// Half screen mode, with the focused side panel left of the main view.
+	SidePanelLayoutHalfScreen SidePanelLayout = "halfScreen"
+	// Half screen mode, with the focused side panel above the main view.
+	SidePanelLayoutHalfScreenTop SidePanelLayout = "halfScreenTop"
+)
 
 func getDefaultAppState() *AppState {
 	return &AppState{}

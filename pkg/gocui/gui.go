@@ -12,12 +12,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gdamore/tcell/v3"
 	"github.com/go-errors/errors"
 	"github.com/jesseduffield/generics/set"
 	"github.com/petermattis/goid"
 	"github.com/rivo/uniseg"
 	"github.com/samber/lo"
+	"github.com/stefanhaller/tcell/v3"
 )
 
 // OutputMode represents an output mode, which determines how colors
@@ -108,6 +108,16 @@ type ViewMouseBindingOpts struct {
 	Key KeyName // which button was clicked (will be one of the Mouse* constants)
 
 	IsDoubleClick bool // true if this is a double click
+}
+
+// MouseEvent is a mouse event as Gui.InterceptMouse gets to see it.
+type MouseEvent struct {
+	// The position on the screen
+	X, Y int
+	Key  KeyName
+	Mod  Modifier
+	// When the terminal reported the event
+	When time.Time
 }
 
 type GuiMutexes struct {
@@ -233,6 +243,16 @@ type Gui struct {
 	mouseGestureCanceled bool
 	wheelGate            wheelGate
 
+	// OnMouseMove, if set, is called whenever the mouse moves while no button
+	// is held, wherever the pointer is.
+	OnMouseMove func(x, y int)
+
+	// InterceptMouse, if set, sees mouse button events before the views do.
+	// If it returns true for a press, it owns the gesture: all events up to
+	// and including the release go to it, and the views never see them.
+	InterceptMouse   func(ev MouseEvent) bool
+	mouseIntercepted bool
+
 	// uiThreadID is the goroutine id of the main event loop, recorded when
 	// MainLoop starts. IsUIThread compares against it. Written once, read from
 	// worker goroutines, so it's atomic.
@@ -259,6 +279,11 @@ type Gui struct {
 	blockInputCount     int
 	bufferedInputEvents []GocuiEvent
 	replayPending       bool
+
+	// When the user last pressed a key, clicked or scrolled with the mouse, or
+	// pasted (Unix nanoseconds), or 0 if they haven't done any of this yet;
+	// see LastInputTime
+	lastInputTime atomic.Int64
 }
 
 type NewGuiOpts struct {
@@ -765,6 +790,13 @@ func (g *Gui) Terminal() (string, string) {
 	return g.screen.Terminal()
 }
 
+// SetPointerShape asks the terminal to show the mouse pointer in the given
+// shape, using a name from the CSS cursor property (e.g. "ew-resize"); ""
+// restores the default pointer. Terminals that don't support this ignore it.
+func (g *Gui) SetPointerShape(shape string) {
+	g.screen.SetPointerShape(shape)
+}
+
 // SetColorSchemeChangeHandler sets a function to call on the UI thread whenever
 // the terminal's colors change after startup.
 func (g *Gui) SetColorSchemeChangeHandler(handler func(DetectedColorScheme) error) {
@@ -1267,6 +1299,10 @@ func (g *Gui) processRemainingEvents() (bool, error) {
 // handleEvent handles an event, based on its type (key-press, error,
 // etc.)
 func (g *Gui) handleEvent(ev *GocuiEvent) error {
+	if isUserInput(ev) {
+		g.lastInputTime.Store(time.Now().UnixNano())
+	}
+
 	if g.withholdingInput() && eventWithheldWhileBlocking(ev) {
 		if ev.Type == eventKey || ev.Type == eventPaste {
 			// Buffer keys so they replay against fresh state on unblock. Buffer
@@ -1299,6 +1335,24 @@ func (g *Gui) handleEvent(ev *GocuiEvent) error {
 	default:
 		return nil
 	}
+}
+
+// isUserInput reports whether the event is something that the user did on
+// purpose. Moving the mouse without pressing a button doesn't count.
+func isUserInput(ev *GocuiEvent) bool {
+	return ev.Type == eventKey || ev.Type == eventMouse || ev.Type == eventPaste
+}
+
+// LastInputTime returns when the user last pressed a key, clicked or scrolled
+// with the mouse, or pasted, or the zero time if they haven't done any of this
+// since lazygit started. Moving the mouse doesn't count. It can be called from
+// any goroutine.
+func (g *Gui) LastInputTime() time.Time {
+	nanos := g.lastInputTime.Load()
+	if nanos == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, nanos)
 }
 
 // withholdingInput reports whether events are being kept from the handlers. They
@@ -1503,13 +1557,6 @@ func (g *Gui) drawTitle(v *View, fgColor, bgColor Attribute) {
 
 	tabs := v.Tabs
 	prefix := v.TitlePrefix
-	if prefix != "" {
-		if len(v.FrameRunes) > 0 {
-			prefix += string(v.FrameRunes[0])
-		} else {
-			prefix += "─"
-		}
-	}
 	separator := " - "
 	charIndex := 0
 	currentTabStart := -1
@@ -1533,9 +1580,14 @@ func (g *Gui) drawTitle(v *View, fgColor, bgColor Attribute) {
 	str := strings.Join(tabs, separator)
 
 	x := v.x0 + 2
-	for _, ch := range prefix {
-		g.SetRune(x, v.y0, ch, fgColor, bgColor)
-		x += uniseg.StringWidth(string(ch))
+	if prefix != "" {
+		for _, ch := range prefix {
+			g.SetRune(x, v.y0, ch, fgColor, bgColor)
+			x += uniseg.StringWidth(string(ch))
+		}
+		separator, separatorColor := v.titlePrefixSeparator(fgColor)
+		g.SetRune(x, v.y0, separator, separatorColor, bgColor)
+		x += uniseg.StringWidth(string(separator))
 	}
 	for i, ch := range str {
 		if x < 0 {
@@ -1756,6 +1808,9 @@ func (g *Gui) draw(v *View) {
 
 		g.drawFrameEdges(v, frameColor, bgColor)
 		g.drawFrameCorners(v, frameColor, bgColor)
+		if v.EdgeHighlight != nil {
+			g.drawEdgeHighlight(v, bgColor)
+		}
 		if v.Title != "" || len(v.Tabs) > 0 {
 			g.drawTitle(v, fgColor, bgColor)
 		}
@@ -1831,6 +1886,9 @@ func (g *Gui) onKey(ev *GocuiEvent) error {
 			}
 			return nil
 		}
+		if g.interceptMouseEvent(ev) {
+			return nil
+		}
 		if axis, isWheel := wheelAxisOfKey(ev.Key.KeyName()); isWheel {
 			return g.wheelGate.pass(g, ev, axis)
 		}
@@ -1838,6 +1896,9 @@ func (g *Gui) onKey(ev *GocuiEvent) error {
 
 	case eventMouseMove:
 		mx, my := ev.MouseX, ev.MouseY
+		if g.OnMouseMove != nil {
+			g.OnMouseMove(mx, my)
+		}
 		v, err := g.VisibleViewByPosition(mx, my)
 		if err != nil {
 			break
@@ -1853,6 +1914,31 @@ func (g *Gui) onKey(ev *GocuiEvent) error {
 	}
 
 	return nil
+}
+
+// interceptMouseEvent gives InterceptMouse a chance to handle a mouse event,
+// and returns true if the views must not see it.
+func (g *Gui) interceptMouseEvent(ev *GocuiEvent) bool {
+	intercepted := g.mouseIntercepted
+	if !intercepted && (g.InterceptMouse == nil || g.mouseCapture != nil) {
+		return false
+	}
+
+	handled := g.InterceptMouse(MouseEvent{
+		X:    ev.MouseX,
+		Y:    ev.MouseY,
+		Key:  ev.Key.KeyName(),
+		Mod:  ev.Key.Mod(),
+		When: ev.When,
+	})
+	isPress := ev.Key.Mod()&ModMotion == 0 &&
+		(ev.Key.KeyName() == MouseLeft || ev.Key.KeyName() == MouseRight || ev.Key.KeyName() == MouseMiddle)
+	if ev.Key.KeyName() == MouseRelease {
+		g.mouseIntercepted = false
+	} else if handled && isPress {
+		g.mouseIntercepted = true
+	}
+	return handled || intercepted
 }
 
 // dispatchMouseEvent delivers a mouse event to the view that has captured the mouse,

@@ -14,8 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/uniseg"
+	"github.com/stefanhaller/tcell/v3"
 )
 
 // Constants for overlapping edges
@@ -287,6 +287,9 @@ type View struct {
 	// if true, the view will underline hyperlinks only when the cursor is on
 	// them; otherwise, they will always be underlined
 	UnderlineHyperLinksOnlyOnHover bool
+
+	// If set, one edge of the view's frame is drawn differently from the rest
+	EdgeHighlight *EdgeHighlight
 
 	// number of spaces per \t character, defaults to 4
 	TabWidth int
